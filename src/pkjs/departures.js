@@ -79,7 +79,10 @@ function normalize(json) {
       mode: mode,
       num: mode === 'T' ? str(route.designation) : '',
       tripId: str(d.trip && d.trip.trip_id),
-      stopId: stopId
+      startDate: str(d.trip && d.trip.start_date),
+      stopId: stopId,
+      stopLat: d.stop ? +d.stop.lat : NaN,
+      stopLon: d.stop ? +d.stop.lon : NaN
     });
   });
   return out;

@@ -84,6 +84,10 @@ function createClient(opts) {
     departures: function (areaId) {
       return get('/departures/' + encodeURIComponent(areaId), minAgeMs);
     },
+    // Trip details (Trafiklab Trips, beta): ordered calls with stop coordinates.
+    trip: function (tripId, startDate) {
+      return get('/trips/' + encodeURIComponent(tripId) + '/' + encodeURIComponent(startDate), 300000);
+    },
     searchStops: function (q) {
       return get('/stops/name/' + encodeURIComponent(q), 3600e3);
     },

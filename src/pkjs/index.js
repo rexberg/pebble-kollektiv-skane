@@ -3,6 +3,7 @@ var P = require('./protocol');
 var settings = require('./settings');
 var deps = require('./departures');
 var trafiklab = require('./trafiklab');
+var vehicles = require('./vehicles');
 
 var store = localStorage;
 var LAST_API = 'lastApi';
@@ -12,16 +13,33 @@ var client = trafiklab.createClient({
   onResult: function (r) { store.setItem(LAST_API, JSON.stringify(r)); }
 });
 
-// What the settings page shows about the key: saved?, which one, and does it work.
+var LAST_RT = 'lastRtApi';
+var vehicleSource = vehicles.createVehicleSource({
+  http: vehicles.xhrBinary,
+  getKey: function () { return settings.getRtKey(store); },
+  onResult: function (r) { store.setItem(LAST_RT, JSON.stringify(r)); }
+});
+
+function readJson(k) {
+  try { return JSON.parse(store.getItem(k) || 'null'); } catch (e) { return null; }
+}
+
+// What the settings page shows about the keys: saved?, which one, and does it work.
 function keyInfo() {
-  var last = null;
-  try { last = JSON.parse(store.getItem(LAST_API) || 'null'); } catch (e) { last = null; }
-  return { hasKey: !!settings.getApiKey(store), keyHint: settings.keyHint(store), lastApi: last };
+  return {
+    hasKey: !!settings.getApiKey(store), keyHint: settings.keyHint(store), lastApi: readJson(LAST_API),
+    rt: { hasKey: !!settings.getRtKey(store), keyHint: settings.keyHint(store, 'rt'), lastApi: readJson(LAST_RT) }
+  };
 }
 
 function resetKeyState() {
   store.setItem(LAST_API, 'null');
   client.clear();
+}
+
+function resetRtKeyState() {
+  store.setItem(LAST_RT, 'null');
+  vehicleSource.clear();
 }
 
 // ---- outgoing AppMessage queue (one in flight at a time) ----
@@ -62,7 +80,8 @@ function sendStops() {
   var s = current();
   var stops = isDemo(s) ? demoStops() : settings.enabledStops(s);
   var flags = (s.autoOpenFirst ? P.PREF.AUTO_OPEN : 0) | (s.showPlatform ? P.PREF.SHOW_PLATFORM : 0) |
-              (s.showDelay ? P.PREF.SHOW_DELAY : 0) | (isDemo(s) ? P.PREF.DEMO : 0);
+              (s.showDelay ? P.PREF.SHOW_DELAY : 0) | (isDemo(s) ? P.PREF.DEMO : 0) |
+              (!isDemo(s) && settings.getRtKey(store) ? P.PREF.TRACKING : 0);
   send(P.TYPE.STOPS, P.encodeStops({ refreshSec: s.refreshSec, flags: flags }, stops));
   if (!isDemo(s)) {
     if (!settings.getApiKey(store)) sendError(P.STATUS.NO_KEY);
@@ -93,8 +112,13 @@ function demoBoard(idx) {
   return { stopIdx: idx, stopName: demoStops()[idx] ? demoStops()[idx].name : '?', fetchedAt: t, status: 0, rows: rows };
 }
 
+// Last normalized departures per board, so a vehicle request can find its trip's start date.
+var lastDeps = {};
+
 function boardFrom(idx, stop, json, fetchedAt, status, s) {
-  var rows = deps.select(deps.normalize(json), stop, { now: nowSec(), limit: s.limit, showNoRt: s.showNoRt });
+  var all = deps.normalize(json);
+  lastDeps[idx] = { stop: stop, all: all };
+  var rows = deps.select(all, stop, { now: nowSec(), limit: s.limit, showNoRt: s.showNoRt });
   return { stopIdx: idx, stopName: stop.name, fetchedAt: fetchedAt, status: status, rows: rows };
 }
 
@@ -124,6 +148,31 @@ function sendBoard(idx) {
   });
 }
 
+// ---- vehicle tracking ----
+var MAP_BOX = { w: 200, h: 158, pad: 14 };	// watch map area below the header, above the status bar
+
+function sendVehicle(idx, tripId, zoom) {
+  var reply = function (status, extra) {
+    send(P.TYPE.VEHICLE, P.encodeVehicle(Object.assign({ tripId: tripId, status: status, zoom: zoom, fetchedAt: nowSec() }, extra || {})));
+  };
+  if (!settings.getRtKey(store)) return reply(P.STATUS.NO_RT_KEY);
+  var cached = lastDeps[idx];
+  var dep = cached && cached.all.filter(function (d) { return d.tripId === tripId; })[0];
+  if (!dep || !dep.startDate) return reply(P.STATUS.NO_VEHICLE);
+  Promise.all([vehicleSource.get(), client.trip(tripId, dep.startDate)]).then(function (r) {
+    var feed = r[0], veh = feed.byTrip[tripId];
+    if (!veh) return reply(P.STATUS.NO_VEHICLE, { fetchedAt: Math.floor(feed.at / 1000) });
+    var stops = vehicles.tripStops(r[1]);
+    if (stops.length < 2) return reply(P.STATUS.NO_VEHICLE);
+    var my = vehicles.findStop(stops, cached.stop.areaId, { lat: dep.stopLat, lon: dep.stopLon });
+    var t = vehicles.track(stops, my, veh, zoom, MAP_BOX);
+    reply(P.STATUS.OK, { posTs: veh.ts, fetchedAt: Math.floor(feed.at / 1000), t: t });
+  }).catch(function (e) {
+    console.log('vehicle failed: ' + (e && e.code) + ' ' + (e && e.message));
+    reply((e && e.code) || P.STATUS.SERVER);
+  });
+}
+
 // ---- watch messages ----
 Pebble.addEventListener('ready', function () {
   console.log('pkjs ready');
@@ -135,6 +184,10 @@ Pebble.addEventListener('appmessage', function (e) {
   var type = p.TYPE;
   if (type === P.TYPE.REQ_STOPS) sendStops();
   else if (type === P.TYPE.REQ_BOARD) sendBoard(parseInt(p.DATA, 10) || 0);
+  else if (type === P.TYPE.REQ_VEHICLE) {
+    var f = String(p.DATA || '').split('\x1f');
+    sendVehicle(parseInt(f[0], 10) || 0, f[1] || '', f[2] === '1' ? 1 : 0);
+  }
 });
 
 // ---- settings page (bundled configPage) ----
@@ -149,10 +202,21 @@ function handleConfig(msg) {
         settings.setApiKey(store, msg.apiKey);
         resetKeyState();
       }
+      if (typeof msg.rtKey === 'string') {
+        settings.setRtKey(store, msg.rtKey);
+        resetRtKeyState();
+      }
       var saved = settings.save(store, msg.settings || s);
       if (settings.getApiKey(store) && saved.demo) saved = settings.save(store, Object.assign({}, saved, { demo: false }));
       sendStops();
       return Promise.resolve(Object.assign({ settings: saved }, keyInfo()));
+    case 'removeRtKey':
+      settings.setRtKey(store, '');
+      resetRtKeyState();
+      sendStops();
+      return Promise.resolve(Object.assign({ settings: current() }, keyInfo()));
+    case 'testRtKey':
+      return vehicleSource.get(true).then(function () { return keyInfo(); });
     case 'removeKey':
       settings.setApiKey(store, '');
       resetKeyState();

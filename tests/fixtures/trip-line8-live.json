@@ -1,0 +1,655 @@
+{
+ "timestamp": "2026-12-27T11:05:36",
+ "query": {
+  "queryTime": "2026-12-27T00:00:00",
+  "query": "121120100402243152"
+ },
+ "agency": {
+  "id": "505000000000000012",
+  "name": "Skånetrafiken",
+  "operator": "Nobina Sverige AB"
+ },
+ "route": {
+  "name": "Lindängen-Södervärn-Malmö C-Västra hamnen",
+  "designation": "8",
+  "transport_mode_code": 700,
+  "transport_mode": "BUS",
+  "direction": "Lindängen via Malmö C",
+  "origin": {
+   "id": "26794",
+   "name": "Malmö Fullriggaren"
+  },
+  "destination": {
+   "id": "27011",
+   "name": "Malmö Lindängen"
+  }
+ },
+ "trip": {
+  "trip_id": "121120100402243152",
+  "start_date": "2026-12-27",
+  "technical_number": 588
+ },
+ "calls": [
+  {
+   "scheduledDeparture": "2026-12-27T10:50:00",
+   "realtimeDeparture": "2026-12-27T10:50:30",
+   "departureDelay": 30,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T10:50:00",
+   "realtimeArrival": "2026-12-27T10:48:06",
+   "arrivalDelay": -114,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26794",
+    "area_id": "740015687",
+    "name": "Malmö Fullriggaren",
+    "lat": 55.618185,
+    "lon": 12.981823
+   },
+   "scheduled_platform": {
+    "id": "9022050026794002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026794002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T10:52:01",
+   "realtimeDeparture": "2026-12-27T10:53:35",
+   "departureDelay": 94,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T10:52:01",
+   "realtimeArrival": "2026-12-27T10:53:00",
+   "arrivalDelay": 59,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26759",
+    "area_id": "740015641",
+    "name": "Malmö Scaniabadet",
+    "lat": 55.616051,
+    "lon": 12.975785
+   },
+   "scheduled_platform": {
+    "id": "9022050026759002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026759002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T10:53:38",
+   "realtimeDeparture": "2026-12-27T10:55:55",
+   "departureDelay": 137,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T10:53:38",
+   "realtimeArrival": "2026-12-27T10:55:02",
+   "arrivalDelay": 84,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26761",
+    "area_id": "740015647",
+    "name": "Malmö Turning Torso",
+    "lat": 55.612154,
+    "lon": 12.977478
+   },
+   "scheduled_platform": {
+    "id": "9022050026761002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026761002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T10:56:00",
+   "realtimeDeparture": "2026-12-27T10:57:35",
+   "departureDelay": 95,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T10:56:00",
+   "realtimeArrival": "2026-12-27T10:57:11",
+   "arrivalDelay": 71,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26741",
+    "area_id": "740015593",
+    "name": "Malmö Kockum Fritid",
+    "lat": 55.608473,
+    "lon": 12.978394
+   },
+   "scheduled_platform": {
+    "id": "9022050026741001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050026741001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T10:58:15",
+   "realtimeDeparture": "2026-12-27T10:59:25",
+   "departureDelay": 70,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T10:58:15",
+   "realtimeArrival": "2026-12-27T10:58:50",
+   "arrivalDelay": 35,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26792",
+    "area_id": "740075146",
+    "name": "Malmö Skeppsgatan",
+    "lat": 55.607169,
+    "lon": 12.983044
+   },
+   "scheduled_platform": {
+    "id": "9022050026792002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026792002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:01:53",
+   "realtimeDeparture": "2026-12-27T11:02:29",
+   "departureDelay": 36,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:01:53",
+   "realtimeArrival": "2026-12-27T11:02:02",
+   "arrivalDelay": 9,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26735",
+    "area_id": "740015574",
+    "name": "Malmö Anna Lindhs plats",
+    "lat": 55.608667,
+    "lon": 12.99543
+   },
+   "scheduled_platform": {
+    "id": "9022050026735002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026735002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:05:00",
+   "realtimeDeparture": "2026-12-27T11:04:41",
+   "departureDelay": -19,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:05:00",
+   "realtimeArrival": "2026-12-27T11:03:56",
+   "arrivalDelay": -64,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "3",
+    "area_id": "740000003",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "realtime_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:06:43",
+   "realtimeDeparture": "2026-12-27T11:06:02",
+   "departureDelay": -41,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:06:43",
+   "realtimeArrival": "2026-12-27T11:05:43",
+   "arrivalDelay": -60,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26837",
+    "area_id": "740015847",
+    "name": "Malmö Djäknegatan",
+    "lat": 55.606762,
+    "lon": 13.004455
+   },
+   "scheduled_platform": {
+    "id": "9022050026837003",
+    "designation": "C"
+   },
+   "realtime_platform": {
+    "id": "9022050026837003",
+    "designation": "C"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:11:00",
+   "realtimeDeparture": "2026-12-27T11:11:00",
+   "departureDelay": 0,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:11:00",
+   "realtimeArrival": "2026-12-27T11:08:18",
+   "arrivalDelay": -162,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26797",
+    "area_id": "740015689",
+    "name": "Malmö Gustav Adolfs torg",
+    "lat": 55.602476,
+    "lon": 12.999745
+   },
+   "scheduled_platform": {
+    "id": "9022050026797019",
+    "designation": "I"
+   },
+   "realtime_platform": {
+    "id": "9022050026797019",
+    "designation": "I"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:12:49",
+   "realtimeDeparture": "2026-12-27T11:12:08",
+   "departureDelay": -41,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:12:49",
+   "realtimeArrival": "2026-12-27T11:11:46",
+   "arrivalDelay": -63,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "28887",
+    "area_id": "740015732",
+    "name": "Malmö Davidshall",
+    "lat": 55.599097,
+    "lon": 12.999733
+   },
+   "scheduled_platform": {
+    "id": "9022050028887001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050028887001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:14:39",
+   "realtimeDeparture": "2026-12-27T11:14:18",
+   "departureDelay": -21,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:14:39",
+   "realtimeArrival": "2026-12-27T11:13:36",
+   "arrivalDelay": -63,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "1587",
+    "area_id": "740001587",
+    "name": "Malmö Triangeln",
+    "lat": 55.594285,
+    "lon": 13.000711
+   },
+   "scheduled_platform": {
+    "id": "9022050001587001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050001587001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:17:05",
+   "realtimeDeparture": "2026-12-27T11:16:29",
+   "departureDelay": -36,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:17:05",
+   "realtimeArrival": "2026-12-27T11:16:04",
+   "arrivalDelay": -61,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26778",
+    "area_id": "740036042",
+    "name": "Malmö Tandvårdshögskolan",
+    "lat": 55.590814,
+    "lon": 13.001372
+   },
+   "scheduled_platform": {
+    "id": "9022050026778001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050026778001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:20:00",
+   "realtimeDeparture": "2026-12-27T11:20:00",
+   "departureDelay": 0,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:20:00",
+   "realtimeArrival": "2026-12-27T11:18:07",
+   "arrivalDelay": -113,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26814",
+    "area_id": "740016782",
+    "name": "Malmö Södervärn",
+    "lat": 55.588614,
+    "lon": 13.006955
+   },
+   "scheduled_platform": {
+    "id": "9022050026814002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050026814002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:22:35",
+   "realtimeDeparture": "2026-12-27T11:21:59",
+   "departureDelay": -36,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:22:35",
+   "realtimeArrival": "2026-12-27T11:21:21",
+   "arrivalDelay": -74,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "26972",
+    "area_id": "740016150",
+    "name": "Malmö Mobilia",
+    "lat": 55.581424,
+    "lon": 13.002549
+   },
+   "scheduled_platform": {
+    "id": "9022050026972001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050026972001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:24:27",
+   "realtimeDeparture": "2026-12-27T11:24:23",
+   "departureDelay": -4,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:24:27",
+   "realtimeArrival": "2026-12-27T11:24:02",
+   "arrivalDelay": -25,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27045",
+    "area_id": "740016347",
+    "name": "Malmö Fosievägen",
+    "lat": 55.578478,
+    "lon": 13.006947
+   },
+   "scheduled_platform": {
+    "id": "9022050027045002",
+    "designation": "B"
+   },
+   "realtime_platform": {
+    "id": "9022050027045002",
+    "designation": "B"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:26:32",
+   "realtimeDeparture": "2026-12-27T11:26:08",
+   "departureDelay": -24,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:26:32",
+   "realtimeArrival": "2026-12-27T11:25:51",
+   "arrivalDelay": -41,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27016",
+    "area_id": "740016312",
+    "name": "Malmö Eriksfält",
+    "lat": 55.57575,
+    "lon": 13.01577
+   },
+   "scheduled_platform": {
+    "id": "9022050027016004",
+    "designation": "D"
+   },
+   "realtime_platform": {
+    "id": "9022050027016004",
+    "designation": "D"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:27:37",
+   "realtimeDeparture": "2026-12-27T11:27:52",
+   "departureDelay": 15,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:27:37",
+   "realtimeArrival": "2026-12-27T11:27:30",
+   "arrivalDelay": -7,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27047",
+    "area_id": "740016350",
+    "name": "Malmö Nydalatorget",
+    "lat": 55.57415,
+    "lon": 13.020895
+   },
+   "scheduled_platform": {
+    "id": "9022050027047001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027047001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:30:00",
+   "realtimeDeparture": "2026-12-27T11:30:00",
+   "departureDelay": 0,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:30:00",
+   "realtimeArrival": "2026-12-27T11:28:22",
+   "arrivalDelay": -98,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27027",
+    "area_id": "740016326",
+    "name": "Malmö Nydala",
+    "lat": 55.571394,
+    "lon": 13.023374
+   },
+   "scheduled_platform": {
+    "id": "9022050027027001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027027001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:31:02",
+   "realtimeDeparture": "2026-12-27T11:30:21",
+   "departureDelay": -41,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:31:02",
+   "realtimeArrival": "2026-12-27T11:30:21",
+   "arrivalDelay": -41,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27028",
+    "area_id": "740016327",
+    "name": "Malmö Professorsgatan",
+    "lat": 55.568351,
+    "lon": 13.02194
+   },
+   "scheduled_platform": {
+    "id": "9022050027028001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027028001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:31:47",
+   "realtimeDeparture": "2026-12-27T11:31:15",
+   "departureDelay": -32,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:31:47",
+   "realtimeArrival": "2026-12-27T11:30:49",
+   "arrivalDelay": -58,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27029",
+    "area_id": "740016328",
+    "name": "Malmö Hermodsdal",
+    "lat": 55.566081,
+    "lon": 13.021673
+   },
+   "scheduled_platform": {
+    "id": "9022050027029001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027029001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:32:37",
+   "realtimeDeparture": "2026-12-27T11:32:01",
+   "departureDelay": -36,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:32:37",
+   "realtimeArrival": "2026-12-27T11:31:48",
+   "arrivalDelay": -49,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27030",
+    "area_id": "740016329",
+    "name": "Malmö Fosie kyrka",
+    "lat": 55.563081,
+    "lon": 13.021362
+   },
+   "scheduled_platform": {
+    "id": "9022050027030001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027030001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:33:35",
+   "realtimeDeparture": "2026-12-27T11:33:12",
+   "departureDelay": -23,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:33:35",
+   "realtimeArrival": "2026-12-27T11:32:47",
+   "arrivalDelay": -48,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27021",
+    "area_id": "740016318",
+    "name": "Malmö Lindängsstigen",
+    "lat": 55.559665,
+    "lon": 13.020906
+   },
+   "scheduled_platform": {
+    "id": "9022050027021001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050027021001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduledDeparture": "2026-12-27T11:36:00",
+   "realtimeDeparture": "2026-12-27T11:34:24",
+   "departureDelay": -96,
+   "departureCanceled": false,
+   "scheduledArrival": "2026-12-27T11:36:00",
+   "realtimeArrival": "2026-12-27T11:34:24",
+   "arrivalDelay": -96,
+   "arrivalCanceled": false,
+   "stop": {
+    "id": "27011",
+    "area_id": "740016306",
+    "name": "Malmö Lindängen",
+    "lat": 55.558774,
+    "lon": 13.012535
+   },
+   "scheduled_platform": {
+    "id": "9022050027011003",
+    "designation": "C"
+   },
+   "realtime_platform": {
+    "id": "9022050027011003",
+    "designation": "C"
+   },
+   "alerts": [],
+   "is_realtime": true
+  }
+ ]
+}

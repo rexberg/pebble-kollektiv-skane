@@ -14,7 +14,7 @@ test('board round trip (phone codec)', () => {
   const d = P.decodeBoard(P.encodeBoard(board));
   assert.equal(d.stopName, 'Malmö C');
   assert.equal(d.rows.length, 2);
-  assert.deepEqual(d.rows[0], { line: '8', dest: 'Lindängen', sched: 100, pred: 280, delay: 180, platform: 'C', rt: true, cancelled: false, hasTrip: true, mode: 'B', num: '' });
+  assert.deepEqual(d.rows[0], { line: '8', dest: 'Lindängen', sched: 100, pred: 280, delay: 180, platform: 'C', rt: true, cancelled: false, hasTrip: true, mode: 'B', tripId: 'x', num: '' });
   assert.equal(d.rows[1].dest, 'Ring linjen', 'separators are scrubbed');
   assert.equal(d.rows[1].cancelled, true);
 });

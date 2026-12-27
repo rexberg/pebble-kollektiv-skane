@@ -10,16 +10,19 @@ var TYPE = {
   STOPS: 1,      // phone -> watch: prefs header + stop list
   BOARD: 2,      // phone -> watch: departures for one stop
   ERROR: 3,      // phone -> watch: global error (status code + text)
+  VEHICLE: 4,    // phone -> watch: vehicle position + projected route points
   REQ_STOPS: 10, // watch -> phone
-  REQ_BOARD: 11  // watch -> phone, DATA = stop index
+  REQ_BOARD: 11, // watch -> phone, DATA = stop index
+  REQ_VEHICLE: 12 // watch -> phone, DATA = stopIdx, tripId, zoom
 };
 
 var STATUS = {
-  OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7
+  OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7,
+  NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10
 };
 
 var FLAG = { RT: 1, CANCELLED: 2, HAS_TRIP: 4 };
-var PREF = { AUTO_OPEN: 1, SHOW_PLATFORM: 2, SHOW_DELAY: 4, DEMO: 8 };
+var PREF = { AUTO_OPEN: 1, SHOW_PLATFORM: 2, SHOW_DELAY: 4, DEMO: 8, TRACKING: 16 };
 
 function clean(v) {
   return String(v == null ? '' : v).replace(/[\x1e\x1f]/g, ' ');
@@ -41,7 +44,7 @@ function encodeBoard(board) {
   var out = [rec([board.stopIdx, board.stopName, board.fetchedAt || 0, board.status || 0])];
   (board.rows || []).forEach(function (d) {
     var flags = (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0) | (d.tripId ? FLAG.HAS_TRIP : 0);
-    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, '', d.num || '']));
+    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, d.tripId || '', d.num || '']));
   });
   return out.join(RS);
 }
@@ -56,13 +59,22 @@ function decodeBoard(data) {
       return {
         line: f[0], dest: f[1], sched: +f[2], pred: +f[3], delay: +f[4], platform: f[5],
         rt: !!(+f[6] & FLAG.RT), cancelled: !!(+f[6] & FLAG.CANCELLED), hasTrip: !!(+f[6] & FLAG.HAS_TRIP),
-        mode: f[7], num: f[9] || ''
+        mode: f[7], tripId: f[8] || '', num: f[9] || ''
       };
     })
   };
 }
 
+// v: {tripId, status, posTs, fetchedAt, zoom, t: track() result or null}
+function encodeVehicle(v) {
+  var t = v.t || { points: [], vx: 0, vy: 0, bearing: -1, stopsAway: 0, meters: 0, passed: false, atStop: false, nextName: '', myName: '' };
+  var out = [rec([v.tripId, v.status || 0, v.posTs || 0, v.fetchedAt || 0, v.zoom || 0,
+    t.vx, t.vy, t.bearing, t.stopsAway, t.meters, t.passed ? 1 : t.atStop ? 2 : 0, t.nextName, t.myName])];
+  t.points.forEach(function (q) { out.push(rec([q.x, q.y, q.flags])); });
+  return out.join(RS);
+}
+
 module.exports = {
   VER: VER, TYPE: TYPE, STATUS: STATUS, FLAG: FLAG, PREF: PREF,
-  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard
+  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle
 };

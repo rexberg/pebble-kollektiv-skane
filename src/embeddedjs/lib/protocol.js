@@ -1,7 +1,8 @@
 // Watch side of protocol v1 (see src/pkjs/protocol.js). Pure: no Pebble imports.
 export const VER = 1;
-export const TYPE = { STOPS: 1, BOARD: 2, ERROR: 3, REQ_STOPS: 10, REQ_BOARD: 11 };
-export const STATUS = { OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7 };
+export const TYPE = { STOPS: 1, BOARD: 2, ERROR: 3, VEHICLE: 4, REQ_STOPS: 10, REQ_BOARD: 11, REQ_VEHICLE: 12 };
+export const STATUS = { OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7, NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10 };
+export const FS_CHAR = "\x1f";
 const FS = "\x1f", RS = "\x1e";
 
 export function decodeStops(data) {
@@ -14,6 +15,7 @@ export function decodeStops(data) {
 		showPlatform: !!(flags & 2),
 		showDelay: !!(flags & 4),
 		demo: !!(flags & 8),
+		tracking: !!(flags & 16),
 		stops: recs.slice(1).filter(Boolean).map(r => r.split(FS)[1])
 	};
 }
@@ -28,8 +30,25 @@ export function decodeBoard(data) {
 			return {
 				line: f[0], dest: f[1], sched: Number(f[2]), pred: Number(f[3]), delay: Number(f[4]),
 				platform: f[5], rt: !!(fl & 1), cancelled: !!(fl & 2), hasTrip: !!(fl & 4), mode: f[7],
-				num: f[9] || ""
+				tripId: f[8] || "", num: f[9] || ""
 			};
+		})
+	};
+}
+
+export const POINT = { PASSED: 1, MINE: 2, END: 4 };
+
+export function decodeVehicle(data) {
+	const recs = String(data).split(RS);
+	const h = recs[0].split(FS);
+	const st = Number(h[10]);
+	return {
+		tripId: h[0], status: Number(h[1]), posTs: Number(h[2]), fetchedAt: Number(h[3]), zoom: Number(h[4]),
+		vx: Number(h[5]), vy: Number(h[6]), bearing: Number(h[7]), stopsAway: Number(h[8]), meters: Number(h[9]),
+		passed: st === 1, atStop: st === 2, nextName: h[11] || "", myName: h[12] || "",
+		points: recs.slice(1).filter(Boolean).map(r => {
+			const f = r.split(FS);
+			return { x: Number(f[0]), y: Number(f[1]), flags: Number(f[2]) };
 		})
 	};
 }
@@ -46,5 +65,8 @@ export const STATUS_TEXT = {
 	4: "Trafiklab unavailable",
 	5: "Unexpected data",
 	6: "Add API key in phone settings",
-	7: "Add stops in phone settings"
+	7: "Add stops in phone settings",
+	8: "No live position for this trip",
+	9: "Add tracking key in phone settings",
+	10: "Phone app cannot load vehicle data"
 };

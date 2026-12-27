@@ -1,0 +1,104 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const V = require('../src/pkjs/vehicles');
+const P = require('../src/pkjs/protocol');
+const { STATUS } = P;
+
+// Recorded Trafiklab Trips response: bus 8 Fullriggaren -> Lindängen via Malmö C (23 calls).
+const stops = V.tripStops(require('./fixtures/trip-line8-live.json'));
+const BOX = { w: 200, h: 158, pad: 14 };
+const mid = (a, b, t) => ({ lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t });
+
+test('trip stops parsed in order with coordinates', () => {
+  assert.equal(stops.length, 23);
+  assert.equal(stops[0].name, 'Malmö Fullriggaren');
+  assert.equal(stops[22].name, 'Malmö Lindängen');
+  assert.ok(stops.every((s) => s.areaId && isFinite(s.lat)));
+});
+
+test('findStop by area id, falls back to nearest coordinates', () => {
+  const i = V.findStop(stops, stops[7].areaId);
+  assert.equal(i, 7);
+  assert.equal(V.findStop(stops, 'nope', { lat: stops[5].lat + 0.0001, lon: stops[5].lon }), 5);
+  assert.equal(V.findStop(stops, 'nope'), -1);
+});
+
+test('vehicle between stops 2 and 3, my stop 7: 5 stops away, distance positive', () => {
+  const veh = { ...mid(stops[2], stops[3], 0.5), bearing: 180, ts: 1 };
+  const t = V.track(stops, 7, veh, 0, BOX);
+  assert.equal(t.stopsAway, 5);	// stops 3,4,5,6,7
+  assert.equal(t.passed, false);
+  assert.ok(t.meters > 300 && t.meters < 5000, `meters ${t.meters}`);
+  assert.equal(t.nextName, stops[3].name);
+  assert.equal(t.myName, stops[7].name);
+  // near zoom: stops 1..8
+  assert.equal(t.points.length, 8);
+  assert.equal(t.points.filter((p) => p.flags & V.FLAG.MINE).length, 1);
+  assert.deepEqual(t.points.map((p) => !!(p.flags & V.FLAG.PASSED)), [true, true, false, false, false, false, false, false]);
+  for (const q of [...t.points, { x: t.vx, y: t.vy }]) {
+    assert.ok(q.x >= 0 && q.x <= BOX.w && q.y >= 0 && q.y <= BOX.h, `in box ${JSON.stringify(q)}`);
+  }
+});
+
+test('at my stop and passed my stop', () => {
+  const at = V.track(stops, 7, { ...stops[7], bearing: 0, ts: 1 }, 0, BOX);
+  assert.equal(at.atStop, true);
+  assert.equal(at.stopsAway, 0);
+  const past = V.track(stops, 7, { ...mid(stops[9], stops[10], 0.5), ts: 1 }, 0, BOX);
+  assert.equal(past.passed, true);
+  assert.equal(past.stopsAway, -1);
+  assert.equal(past.bearing, -1, 'missing bearing encoded as -1');
+});
+
+test('whole-route zoom includes every stop and stays in the box', () => {
+  const t = V.track(stops, 7, { ...mid(stops[2], stops[3], 0.5), ts: 1 }, 1, BOX);
+  assert.equal(t.points.length, 23);
+  assert.ok(t.points[0].flags & V.FLAG.END && t.points[22].flags & V.FLAG.END);
+  assert.ok(t.points.every((q) => q.x >= 0 && q.x <= BOX.w && q.y >= 0 && q.y <= BOX.h));
+});
+
+test('vehicle message round trip with watch decoder, under 2 KB', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const t = V.track(stops, 7, { ...mid(stops[2], stops[3], 0.5), bearing: 181.4, ts: 1 }, 1, BOX);
+  const data = P.encodeVehicle({ tripId: '121120100402243152', status: 0, posTs: 1798365895, fetchedAt: 1798365897, zoom: 1, t });
+  assert.ok(Buffer.byteLength(data) < 1024, `${Buffer.byteLength(data)} bytes`);
+  const d = W.decodeVehicle(data);
+  assert.equal(d.tripId, '121120100402243152');
+  assert.equal(d.bearing, 181);
+  assert.equal(d.stopsAway, 5);
+  assert.equal(d.myName, stops[7].name);
+  assert.equal(d.points.length, 23);
+  const e = W.decodeVehicle(P.encodeVehicle({ tripId: 'x', status: STATUS.NO_VEHICLE }));
+  assert.equal(e.status, STATUS.NO_VEHICLE);
+  assert.equal(e.points.length, 0);
+});
+
+test('vehicle source: caching, binary check, errors, backoff', async () => {
+  let t = 0; const calls = []; let mode = 'ok';
+  const src = V.createVehicleSource({
+    getKey: () => 'rt', now: () => t,
+    http: (url) => {
+      calls.push(url);
+      if (mode === 'offline') return Promise.reject(new Error('x'));
+      if (mode === 'text') return Promise.resolve({ status: 200, body: null });
+      if (mode === '401') return Promise.resolve({ status: 401, body: null });
+      if (mode === '429') return Promise.resolve({ status: 429, body: null });
+      return Promise.resolve({ status: 200, body: new Uint8Array([0x0a, 0x02, 0x18, 0x01]).buffer });	// header{timestamp:1}
+    }
+  });
+  const a = await src.get();
+  assert.equal(a.count, 0);
+  t += 5000; await src.get(); assert.equal(calls.length, 1, 'cached for 10 s');
+  t += 6000; await src.get(); assert.equal(calls.length, 2);
+  mode = 'text'; t += 11000;
+  await assert.rejects(src.get(), (e) => e.code === STATUS.NO_BINARY);
+  mode = '401';
+  await assert.rejects(src.get(), (e) => e.code === STATUS.BAD_KEY);
+  mode = '429';
+  await assert.rejects(src.get(), (e) => e.code === STATUS.QUOTA);
+  const n = calls.length;
+  await assert.rejects(src.get(), (e) => e.code === STATUS.QUOTA);
+  assert.equal(calls.length, n, 'no request while backing off');
+  const nokey = V.createVehicleSource({ getKey: () => '', http: () => { throw new Error('should not fetch'); } });
+  await assert.rejects(nokey.get(), (e) => e.code === STATUS.NO_RT_KEY);
+});
