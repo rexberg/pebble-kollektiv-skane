@@ -102,7 +102,7 @@ function select(deps, stop, opts) {
   var dirs = Array.isArray(stop.directions) && stop.directions.length ? stop.directions : null;
   var now = opts.now;
   var res = deps.filter(function (d) {
-    if (d.pred < now - 30) return false;
+    if (d.pred < (opts.from != null ? opts.from : now - 30)) return false;
     if (lines && !lineMatches(d, lines)) return false;
     // Direction filter only constrains lines that have at least one direction picked.
     if (dirs && dirs.indexOf(dirKey(d)) < 0 && dirs.some(function (k) { return k.indexOf(d.lineId + '|') === 0; })) return false;

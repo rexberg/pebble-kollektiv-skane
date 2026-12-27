@@ -1,12 +1,22 @@
 // Screen 1: favourite stops list.
 import { header, centered } from "../lib/ui";
 import { STATUS_TEXT } from "../lib/protocol";
-import { fit } from "../lib/format";
+import { fit, nowSec, clock } from "../lib/format";
 
-const TOP = 48, ROW = 36;
+const TOP = 48, ROW = 54, CHIP_H = 18, SUMMARY_MS = 60000;
+
+// "3 min ago" / "in 2 min" style labels; compact variants when the row gets too wide.
+function label(d, now, past, compact) {
+	const min = Math.round((past ? now - d.pred : d.pred - now) / 60);
+	const tilde = !past && !d.rt ? "~" : "";
+	if (past) return min < 1 ? (compact ? "0m" : "just left") : compact ? "-" + min + "m" : min + "m ago";
+	if (min < 1) return "now";
+	if (min >= 60) return tilde + clock(d.pred);
+	return tilde + min + (compact ? "m" : " min");
+}
 
 export default function stopsScreen(app) {
-	let sel = 0, scroll = 0;
+	let sel = 0, scroll = 0, summaryTimer, tickTimer;
 	const visible = Math.floor((app.ui.H - TOP) / ROW);
 
 	function clamp() {
@@ -16,8 +26,52 @@ export default function stopsScreen(app) {
 		if (sel >= scroll + visible) scroll = sel - visible + 1;
 	}
 
+	// One stop's preview line: [8] 3m ago | [5] 2 min  [8] 7 min. Past chip greyed.
+	function drawSummary(sum, x0, y, now) {
+		const { render, W, fonts, colors } = app.ui;
+		const fb = fonts.smallBold;
+		if (!sum) { render.drawText("...", fb, colors.muted, x0, y); return; }
+		const chips = [];
+		if (sum.last) chips.push({ d: sum.last, past: true });
+		for (const d of sum.next) chips.push({ d, past: false });
+		if (!chips.length) { render.drawText("No departures within 60 min", fonts.small, colors.muted, x0, y); return; }
+		const measure = (compact, n) => chips.slice(0, n).reduce((w, c) =>
+			w + render.getTextWidth(c.d.line, fb) + 8 + 3 + render.getTextWidth(label(c.d, now, c.past, compact), fb) + 8, 0);
+		const maxW = W - x0 - 4;
+		let compact = false, n = chips.length;
+		if (measure(false, n) > maxW) compact = true;
+		while (n > 1 && measure(compact, n) > maxW) n--;
+		let x = x0;
+		chips.slice(0, n).forEach((c, i) => {
+			const lw = render.getTextWidth(c.d.line, fb) + 8;
+			const bg = c.past ? colors.muted : c.d.mode === "T" ? colors.badgeTrain : colors.badge;
+			render.fillRectangle(bg, x, y, lw, CHIP_H);
+			render.drawText(c.d.line, fb, colors.badgeFg, x + 4, y + 1);
+			x += lw + 3;
+			const t = label(c.d, now, c.past, compact);
+			render.drawText(t, fb, c.past ? colors.muted : colors.fg, x, y + 1);
+			x += render.getTextWidth(t, fb) + 8;
+			if (c.past && i < n - 1) {	// divider between "last" and "next"
+				render.fillRectangle(colors.muted, x - 5, y + 2, 1, CHIP_H - 4);
+				x += 2;
+			}
+		});
+	}
+
+	function request() { app.requestSummary(); }
+
 	return {
 		name: "stops",
+		onEnter() {
+			request();
+			summaryTimer = setInterval(request, SUMMARY_MS);
+			tickTimer = setInterval(() => app.redraw(), 10000);
+		},
+		onExit() {
+			clearInterval(summaryTimer);
+			clearInterval(tickTimer);
+		},
+		onReconnect: request,
 		draw() {
 			const { ui, state } = app;
 			const { render, W, fonts, colors } = ui;
@@ -35,8 +89,9 @@ export default function stopsScreen(app) {
 			for (let i = 0; i < visible && scroll + i < state.stops.length; i++) {
 				const idx = scroll + i, y = TOP + i * ROW;
 				if (idx === sel) render.fillRectangle(colors.select, 0, y, W, ROW);
-				render.drawText(fit(render, state.stops[idx], fonts.title, W - 24), fonts.title, colors.fg, 8, y + 3);
-				render.drawText(">", fonts.title, colors.muted, W - 16, y + 3);
+				render.drawText(fit(render, state.stops[idx], fonts.title, W - 24), fonts.title, colors.fg, 8, y);
+				render.drawText(">", fonts.title, colors.muted, W - 16, y);
+				drawSummary(state.summary[idx], 8, y + 30, nowSec());
 				render.fillRectangle(colors.line, 0, y + ROW - 1, W, 1);
 			}
 		},

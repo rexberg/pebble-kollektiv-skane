@@ -68,6 +68,8 @@ node tools/probe.js --id 740000003 --lines 3,8 --save
 | Screen | Up/Down | Select | Long Select | Back | Touch |
 |---|---|---|---|---|---|
 | Stops | move | open board | refresh stops | exit | tap stop |
+
+Each stop in the list previews its **last departure** (grey, e.g. `8 3m ago`) and the **next two** (`5 2 min`, `8 7 min`), after the stop's line and direction filters, skipping cancelled departures. The list refreshes this every 60 s while it's on screen; countdowns tick locally.
 | Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
 | Details | – | track vehicle (if live), else back | – | back | tap the Vehicle row to track, elsewhere to go back |
 | Vehicle | Up: whole route · Down: near my stop | show stop names one by one (next stop first), 3 s each | refresh now | details | tap a stop for its name; tap elsewhere to toggle zoom |
@@ -89,6 +91,8 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 4 VEHICLE | phone→watch | `tripId, status, posTs, fetchedAt, zoom, vx, vy, bearing, stopsAway, meters, state, nextStop, myStop` then points `x, y, flags, stopIndex, name, dt` |
 | 10 REQ_STOPS | watch→phone | – |
 | 11 REQ_BOARD | watch→phone | stop index |
+| 5 SUMMARY | phone→watch | per stop: `idx` + 3 × `line, mode, predEpoch, flags` (last, next, after next; empty fields if none) |
+| 13 REQ_SUMMARY | watch→phone | – |
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
 - **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID.
@@ -115,4 +119,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 - Phases 0–5 are implemented and tested in the emulator with demo data and with Node tests against synthetic fixtures.
 - Verified on hardware (2026-12-27): installs on a Pebble Time 2 via the LAN Dev Connection (`pebble install --phone <IP>`) from an Android phone, and runs with live Trafiklab data.
 - Phase 6 (vehicle tracking) is implemented. It's tested with Node tests (geometry on a recorded line 8 trip, feed source, end-to-end phone flow) and in the emulator with a simulated bus in demo mode. Not yet verified on the phone: binary download (`responseType = 'arraybuffer'`) in the Pebble Android app. If it isn't supported, the settings page and watch say "phone app cannot load vehicle data".
+- **Last departure:** the departures API window starts at the current minute, so a bus that just left is no longer in the response. The phone remembers what it has seen per stop (`src/pkjs/history.js`, persisted, forgotten after 90 min) and promotes rows whose time has passed. Only when nothing is remembered does it make one extra request per stop per session, using the API's start-time form `/departures/{id}/{YYYY-MM-DDTHH:mm}` 30 min back. Steady state: one request per stop per minute while the list is open, shared with the board's cache.
 - Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.

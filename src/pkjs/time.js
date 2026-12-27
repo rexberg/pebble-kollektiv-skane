@@ -24,4 +24,12 @@ function stockholmToEpoch(str) {
   return Math.floor(utc / 1000);
 }
 
-module.exports = { stockholmToEpoch: stockholmToEpoch, isStockholmDst: isStockholmDst };
+// Epoch seconds -> "YYYY-MM-DDTHH:mm" Stockholm local time (for Trafiklab's start-time parameter).
+function epochToStockholm(sec) {
+  var ms = sec * 1000;
+  var d = new Date(ms + (isStockholmDst(ms) ? 2 : 1) * 3600e3);
+  var p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + 'T' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+
+module.exports = { stockholmToEpoch: stockholmToEpoch, epochToStockholm: epochToStockholm, isStockholmDst: isStockholmDst };

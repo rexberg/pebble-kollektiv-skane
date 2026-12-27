@@ -11,9 +11,11 @@ var TYPE = {
   BOARD: 2,      // phone -> watch: departures for one stop
   ERROR: 3,      // phone -> watch: global error (status code + text)
   VEHICLE: 4,    // phone -> watch: vehicle position + projected route points
+  SUMMARY: 5,    // phone -> watch: per stop: last departure, next two
   REQ_STOPS: 10, // watch -> phone
   REQ_BOARD: 11, // watch -> phone, DATA = stop index
-  REQ_VEHICLE: 12 // watch -> phone, DATA = stopIdx, tripId, zoom
+  REQ_VEHICLE: 12, // watch -> phone, DATA = stopIdx, tripId, zoom
+  REQ_SUMMARY: 13  // watch -> phone
 };
 
 var STATUS = {
@@ -102,7 +104,17 @@ function utf8Len(str) {
   return n;
 }
 
+// list: [{idx, last, next: [d, d]}]; each departure as line, mode, predEpoch, flags (empty if none).
+function encodeSummary(list) {
+  var dep = function (d) {
+    return d ? [d.line, d.mode || '', d.pred, (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0)] : ['', '', '', ''];
+  };
+  return list.map(function (x) {
+    return rec([x.idx].concat(dep(x.last), dep(x.next[0]), dep(x.next[1])));
+  }).join(RS);
+}
+
 module.exports = {
   VER: VER, TYPE: TYPE, STATUS: STATUS, FLAG: FLAG, PREF: PREF,
-  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
+  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, encodeSummary: encodeSummary, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
 };

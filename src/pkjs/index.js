@@ -4,6 +4,8 @@ var settings = require('./settings');
 var deps = require('./departures');
 var trafiklab = require('./trafiklab');
 var vehicles = require('./vehicles');
+var history = require('./history');
+var epochToStockholm = require('./time').epochToStockholm;
 
 var store = localStorage;
 var LAST_API = 'lastApi';
@@ -114,10 +116,18 @@ function demoBoard(idx) {
 
 // Last normalized departures per board, so a vehicle request can find its trip's start date.
 var lastDeps = {};
+var hist = history.createHistory(store);
+
+// Feed the last-departure memory with everything we fetch for a stop (after its line filters).
+function remember(stop, all, s) {
+  var now = nowSec();
+  hist.update(stop.areaId, deps.select(all, stop, { now: now, from: now - 7200, limit: 50, showNoRt: s.showNoRt }), now);
+}
 
 function boardFrom(idx, stop, json, fetchedAt, status, s) {
   var all = deps.normalize(json);
   lastDeps[idx] = { stop: stop, all: all };
+  remember(stop, all, s);
   var rows = deps.select(all, stop, { now: nowSec(), limit: s.limit, showNoRt: s.showNoRt });
   return { stopIdx: idx, stopName: stop.name, fetchedAt: fetchedAt, status: status, rows: rows };
 }
@@ -145,6 +155,61 @@ function sendBoard(idx) {
       board = { stopIdx: idx, stopName: stop.name, fetchedAt: 0, status: P.STATUS.BAD_DATA, rows: [] };
     }
     send(P.TYPE.BOARD, P.encodeBoard(board));
+  });
+}
+
+// ---- stops list summary: last departure + next two per stop ----
+var SUMMARY_MAX_STOPS = 8;	// one departures request per stop per minute while the list is open
+
+function demoSummary() {
+  var t = nowSec(), m = function (min) { return t + Math.round(min * 60); };
+  return [
+    { idx: 0, last: { line: '8', mode: 'B', pred: m(-3), rt: true }, next: [{ line: '5', mode: 'B', pred: m(2), rt: true }, { line: '8', mode: 'B', pred: m(7), rt: true }] },
+    { idx: 1, last: { line: 'Påg', mode: 'T', pred: m(-11), rt: false }, next: [{ line: '5', mode: 'B', pred: m(1), rt: true }, { line: 'Øtåg', mode: 'T', pred: m(11), rt: true }] }
+  ];
+}
+
+function summaryFor(idx, stop, all, s) {
+  var now = nowSec();
+  var last = hist.last(stop.areaId, now);
+  var lastKey = last && (last.tripId || last.line + '|' + last.sched);
+  var next = deps.select(all, stop, { now: now, limit: 6, showNoRt: s.showNoRt }).filter(function (d) {
+    return !d.cancelled && (d.tripId || d.line + '|' + d.sched) !== lastKey;
+  });
+  return { idx: idx, last: last, next: next.slice(0, 2) };
+}
+
+function stopSummary(idx, stop, s) {
+  var fetchAll = function () {
+    return client.departures(stop.areaId).then(function (json) {
+      var all = deps.normalize(json);
+      remember(stop, all, s);
+      return all;
+    });
+  };
+  // First time this session with nothing remembered: one request starting 30 min back.
+  var backfill = hist.needsBackfill(stop.areaId, nowSec())
+    ? client.departuresFrom(stop.areaId, epochToStockholm(nowSec() - 1800)).then(function (json) {
+        remember(stop, deps.normalize(json), s);
+      }, function (e) { console.log('backfill failed: ' + (e && e.code)); })
+    : Promise.resolve();
+  return backfill.then(fetchAll).then(function (all) {
+    return summaryFor(idx, stop, all, s);
+  }, function () {
+    var c = client.cached(stop.areaId);	// keep showing what we have (countdowns run on the watch)
+    var all = [];
+    try { all = c ? deps.normalize(c.data) : []; } catch (e) { all = []; }
+    return summaryFor(idx, stop, all, s);
+  });
+}
+
+function sendSummary() {
+  var s = current();
+  if (isDemo(s)) return send(P.TYPE.SUMMARY, P.encodeSummary(demoSummary()));
+  if (!settings.getApiKey(store)) return;
+  var stops = settings.enabledStops(s).slice(0, SUMMARY_MAX_STOPS);
+  Promise.all(stops.map(function (stop, idx) { return stopSummary(idx, stop, s); })).then(function (list) {
+    if (list.length) send(P.TYPE.SUMMARY, P.encodeSummary(list));
   });
 }
 
@@ -204,6 +269,7 @@ Pebble.addEventListener('appmessage', function (e) {
   var type = p.TYPE;
   if (type === P.TYPE.REQ_STOPS) sendStops();
   else if (type === P.TYPE.REQ_BOARD) sendBoard(parseInt(p.DATA, 10) || 0);
+  else if (type === P.TYPE.REQ_SUMMARY) sendSummary();
   else if (type === P.TYPE.REQ_VEHICLE) {
     var f = String(p.DATA || '').split('\x1f');
     sendVehicle(parseInt(f[0], 10) || 0, f[1] || '', f[2] === '1' ? 1 : 0);

@@ -1,6 +1,6 @@
 // Watch side of protocol v1 (see src/pkjs/protocol.js). Pure: no Pebble imports.
 export const VER = 1;
-export const TYPE = { STOPS: 1, BOARD: 2, ERROR: 3, VEHICLE: 4, REQ_STOPS: 10, REQ_BOARD: 11, REQ_VEHICLE: 12 };
+export const TYPE = { STOPS: 1, BOARD: 2, ERROR: 3, VEHICLE: 4, SUMMARY: 5, REQ_STOPS: 10, REQ_BOARD: 11, REQ_VEHICLE: 12, REQ_SUMMARY: 13 };
 export const STATUS = { OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7, NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10 };
 export const FS_CHAR = "\x1f";
 const FS = "\x1f", RS = "\x1e";
@@ -54,6 +54,21 @@ export function decodeVehicle(data) {
 				t: dt ? posTs + Number(dt) : 0 };
 		})
 	};
+}
+
+// -> { [stopIdx]: { last: dep|null, next: [dep...] } }, dep = { line, mode, pred, rt, cancelled }
+export function decodeSummary(data) {
+	const out = {};
+	const dep = (f, i) => f[i] ? {
+		line: f[i], mode: f[i + 1], pred: Number(f[i + 2]),
+		rt: !!(Number(f[i + 3]) & 1), cancelled: !!(Number(f[i + 3]) & 2)
+	} : null;
+	for (const r of String(data).split(RS)) {
+		if (!r) continue;
+		const f = r.split(FS);
+		out[Number(f[0])] = { last: dep(f, 1), next: [dep(f, 5), dep(f, 9)].filter(Boolean) };
+	}
+	return out;
 }
 
 export function decodeError(data) {

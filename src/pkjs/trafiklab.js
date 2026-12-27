@@ -84,6 +84,11 @@ function createClient(opts) {
     departures: function (areaId) {
       return get('/departures/' + encodeURIComponent(areaId), minAgeMs);
     },
+    // Departures from a given local start time ("YYYY-MM-DDTHH:mm"), used once per stop to find
+    // the last departure; the normal window starts at the current minute.
+    departuresFrom: function (areaId, localTime) {
+      return get('/departures/' + encodeURIComponent(areaId) + '/' + encodeURIComponent(localTime), 600000);
+    },
     // Trip details (Trafiklab Trips, beta): ordered calls with stop coordinates.
     trip: function (tripId, startDate) {
       return get('/trips/' + encodeURIComponent(tripId) + '/' + encodeURIComponent(startDate), 300000);

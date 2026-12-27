@@ -195,3 +195,42 @@ test('vehicle tracking: runtime without binary XHR reports NO_BINARY', async () 
   await h.tick();
   assert.equal(W.decodeVehicle(h.sent.filter((m) => m.TYPE === P.TYPE.VEHICLE).at(-1).DATA).status, P.STATUS.NO_BINARY);
 });
+
+test('stops summary: next two, then last departure after one leaves; one backfill request', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  await h.config({ op: 'save', apiKey: 'k', settings: { stops: [{ areaId: '740000003', name: 'Malmö C' }] } });
+  const lastSummary = () => W.decodeSummary(h.sent.filter((m) => m.TYPE === P.TYPE.SUMMARY).at(-1).DATA)[0];
+  try {
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_SUMMARY, DATA: '' } });
+    await h.tick();
+    const backfills = () => h.requests.filter((u) => u.includes('/departures/740000003/'));
+    assert.equal(backfills().length, 1);
+    assert.ok(backfills()[0].includes('2026-12-27T09%3A30'), backfills()[0]);
+    let s = lastSummary();
+    assert.equal(s.last, null);
+    assert.deepEqual(s.next.map((d) => d.line), ['6', '8'], 'cancelled line 3 skipped');
+
+    Date.now = () => FIXED_NOW + 9 * 60000;	// line 8 (10:08) has left
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_SUMMARY, DATA: '' } });
+    await h.tick();
+    s = lastSummary();
+    assert.equal(s.last.line, '8');
+    assert.deepEqual(s.next.map((d) => d.line), ['1', 'Påg']);
+    assert.equal(s.next[1].mode, 'T');
+    assert.equal(backfills().length, 1, 'no second backfill');
+  } finally {
+    Date.now = () => FIXED_NOW;
+  }
+});
+
+test('stops summary in demo mode', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_SUMMARY, DATA: '' } });
+  await h.tick();
+  const s = W.decodeSummary(h.sent.filter((m) => m.TYPE === P.TYPE.SUMMARY).at(-1).DATA);
+  assert.equal(Object.keys(s).length, 2);
+  assert.ok(s[0].last && s[0].next.length === 2);
+  assert.equal(h.requests.length, 0, 'no network in demo');
+});
