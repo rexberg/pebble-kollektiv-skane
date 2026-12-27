@@ -2,6 +2,7 @@
   "name": "kollektiv-skane",
   "author": "Markus Rexhepi-Lindberg",
   "version": "1.0.0",
+  "license": "MIT",
   "keywords": [
     "pebble-app"
   ],
