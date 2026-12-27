@@ -39,9 +39,14 @@ Vehicle tracking uses GTFS-RT `VehiclePositions` from GTFS Regional (a separate,
 4. Optional, for vehicle tracking: add **GTFS Regional Realtime** to the same project and paste that key under *Vehicle tracking* in the settings page. Each key has its own status box (working / not working / not used yet).
 
 ## Build & run
-Requirements: macOS with Homebrew.
+Requirements: macOS with Homebrew, or Debian 13 (trixie).
 ```sh
+# macOS
 brew install node libpng uv
+# Debian 13 (Node 20 from apt; the libraries are for the QEMU emulator)
+sudo apt install nodejs npm libpng-dev libfdt1 libpixman-1-0 libsdl2-2.0-0 libglib2.0-0t64 curl
+curl -LsSf https://astral.sh/uv/install.sh | sh   # installs to ~/.local/bin, which must be on PATH
+
 uv tool install --python 3.13 pebble-tool   # Python 3.14 is not supported yet
 pebble sdk install latest                    # SDK 4.44 at the time of writing
 
