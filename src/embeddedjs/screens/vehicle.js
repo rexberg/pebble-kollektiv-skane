@@ -2,7 +2,7 @@
 // The phone sends route points already projected to map pixels (200 x 158 below the header).
 import { header } from "../lib/ui";
 import { STATUS, STATUS_TEXT, POINT } from "../lib/protocol";
-import { nowSec, fit } from "../lib/format";
+import { nowSec, fit, clock } from "../lib/format";
 
 const MAP_Y = 30, MAP_H = 158, BAR_Y = MAP_Y + MAP_H;
 const REFRESH_MS = 15000, POPUP_MS = 3000, TAP_RADIUS = 18;
@@ -54,17 +54,27 @@ export default function vehicleScreen(app, stopIdx, d) {
 		showStop(pts[i].k);
 	}
 
+	// "Passed 2 min ago" / "in 4 min" from the stop's time (0 = unknown).
+	function when(p, now) {
+		if (!p.t) return "";
+		const min = Math.round((p.t - now) / 60);
+		if (p.flags & POINT.PASSED) return min > -1 ? "just now" : -min + " min ago";
+		if (min < 1) return "now";
+		return min < 60 ? "in " + min + " min" : "at " + clock(p.t);
+	}
+
 	function popupText(v, p) {
 		const title = p.name || "Stop " + (p.k + 1);
 		const ahead = v.points.find(q => !(q.flags & POINT.PASSED));
+		const w = when(p, nowSec());
 		let sub;
-		if (p.flags & POINT.MINE) sub = p.flags & POINT.PASSED ? "Your stop - passed" : "Your stop";
-		else if (p.flags & POINT.PASSED) sub = "Passed";
+		if (p.flags & POINT.PASSED) sub = (p.flags & POINT.MINE ? "Your stop - passed" : "Passed") + (w ? " " + w : "");
 		else {
 			const n = ahead ? p.k - ahead.k + 1 : 0;
-			sub = n === 1 ? "Next stop" : n + " stops ahead";
+			sub = p.flags & POINT.MINE ? "Your stop" : n === 1 ? "Next stop" : n + " stops ahead";
+			if (w) sub += " - " + w;
 		}
-		if (p.flags & POINT.END) sub += p.k === 0 ? " - first stop" : " - last stop";
+		if (p.flags & POINT.END) sub += p.k === 0 ? ", first stop" : ", last stop";
 		return [title, sub];
 	}
 
@@ -86,7 +96,7 @@ export default function vehicleScreen(app, stopIdx, d) {
 
 	function drawMap(v) {
 		const { render, W, fonts, colors } = app.ui;
-		const pts = v.points.map(p => ({ x: p.x, y: p.y + MAP_Y, flags: p.flags, k: p.k, name: p.name }));
+		const pts = v.points.map(p => ({ ...p, y: p.y + MAP_Y }));
 		const vx = v.vx, vy = v.vy + MAP_Y;
 
 		// Route: upcoming in line colour, passed in grey (including the stretch up to the vehicle).

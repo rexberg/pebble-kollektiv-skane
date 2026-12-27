@@ -86,7 +86,7 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 1 STOPS | phone→watch | `refreshSec, prefFlags` then `idx, name` per stop |
 | 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripId, trainNo` |
 | 3 ERROR | phone→watch | status code |
-| 4 VEHICLE | phone→watch | `tripId, status, posTs, fetchedAt, zoom, vx, vy, bearing, stopsAway, meters, state, nextStop, myStop` then points `x, y, flags, stopIndex, name` |
+| 4 VEHICLE | phone→watch | `tripId, status, posTs, fetchedAt, zoom, vx, vy, bearing, stopsAway, meters, state, nextStop, myStop` then points `x, y, flags, stopIndex, name, dt` |
 | 10 REQ_STOPS | watch→phone | – |
 | 11 REQ_BOARD | watch→phone | stop index |
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
@@ -94,6 +94,7 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 - **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID.
 - **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available.
 - **Vehicle points:** pixel coordinates in the 200×158 map area, already projected on the phone. Flags: 1 = passed, 2 = my stop, 4 = route end. `state`: 0 approaching, 1 passed, 2 at my stop, 3 not on its way yet (still on its previous trip). `bearing` −1 = unknown. Names drop the city prefix when it matches your stop's city ("Malmö Triangeln" → "Triangeln", but "Lund C" stays). If a long route would exceed 1,800 bytes, the names furthest from your stop are left out first, and the watch shows those as "Stop N".
+- **Stop times (`dt`):** seconds relative to `posTs`. For passed stops it's the trip's live (actual) departure. For stops ahead it's the predicted arrival (departure for your own stop, matching the board), corrected by *drift*: how far the vehicle is ahead of or behind where the trip predicted it would be at the position's timestamp. That keeps ETAs fresh from the 15 s position updates while the trip itself stays cached for 5 min, so no extra API calls.
 - **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops, 8 no vehicle position, 9 no tracking key, 10 phone can't download binary data.
 
 A 10-row board is under 1 KB. The watch opens AppMessage with a 2 KB inbox.

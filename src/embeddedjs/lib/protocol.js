@@ -42,13 +42,16 @@ export function decodeVehicle(data) {
 	const recs = String(data).split(RS);
 	const h = recs[0].split(FS);
 	const st = Number(h[10]);
+	const posTs = Number(h[2]);
 	return {
 		tripId: h[0], status: Number(h[1]), posTs: Number(h[2]), fetchedAt: Number(h[3]), zoom: Number(h[4]),
 		vx: Number(h[5]), vy: Number(h[6]), bearing: Number(h[7]), stopsAway: Number(h[8]), meters: Number(h[9]),
 		passed: st === 1, atStop: st === 2, waiting: st === 3, nextName: h[11] || "", myName: h[12] || "",
 		points: recs.slice(1).filter(Boolean).map(r => {
 			const f = r.split(FS);
-			return { x: Number(f[0]), y: Number(f[1]), flags: Number(f[2]), k: Number(f[3] ?? 0), name: f[4] || "" };
+			const dt = f[5];
+			return { x: Number(f[0]), y: Number(f[1]), flags: Number(f[2]), k: Number(f[3] ?? 0), name: f[4] || "",
+				t: dt ? posTs + Number(dt) : 0 };
 		})
 	};
 }

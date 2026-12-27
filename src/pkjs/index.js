@@ -163,7 +163,9 @@ function demoVehicle(zoom) {
   var i = Math.floor(p), f = p - i, a = DEMO_ROUTE[i], b = DEMO_ROUTE[i + 1];
   var veh = { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
   veh.bearing = (Math.atan2((b.lon - a.lon) * 0.566, b.lat - a.lat) * 180 / Math.PI + 360) % 360;
-  return vehicles.track(DEMO_ROUTE, 6, veh, zoom, MAP_BOX);
+  var now = nowSec();	// pretend 2 min between stops so the stop pop-ups show times
+  var route = DEMO_ROUTE.map(function (s, k) { var t = Math.round(now + (k - p) * 120); return Object.assign({ arr: t, dep: t }, s); });
+  return vehicles.track(route, 6, veh, zoom, MAP_BOX);
 }
 
 function sendVehicle(idx, tripId, zoom) {

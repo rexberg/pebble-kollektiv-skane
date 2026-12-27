@@ -138,3 +138,29 @@ test('long routes: names dropped furthest from my stop first, message within bud
   assert.ok(named.includes(30) && named.includes(29) && named.includes(31), 'stops near mine keep names');
   assert.ok(!named.includes(0) && !named.includes(59), 'far ends dropped first');
 });
+
+test('stop times: passed = actual departure, ahead = prediction shifted by live drift', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const { stockholmToEpoch: E } = require('../src/pkjs/time');
+  // Recorded live times: Turning Torso dep 10:55:55, Kockum Fritid arr 10:57:11, Djäknegatan arr 11:05:43.
+  assert.equal(stops[2].dep, E('2026-12-27T10:55:55'));
+  assert.equal(stops[3].arr, E('2026-12-27T10:57:11'));
+  const at = (ts) => ({ ...mid(stops[2], stops[3], 0.5), ts });
+  const expected = Math.round((stops[2].dep + stops[3].arr) / 2);	// when the trip expected it halfway
+
+  const onTime = V.track(stops, 7, at(expected), 1, BOX);
+  assert.equal(onTime.drift, 0);
+  const late = V.track(stops, 7, at(expected + 120), 1, BOX);	// lost 2 min since the trip was fetched
+  assert.equal(late.drift, 120);
+  const pt = (t, k) => t.points.find((q) => q.k === k);
+  assert.equal(pt(late, 1).t, stops[1].dep, 'passed stop keeps its actual time');
+  assert.equal(pt(late, 3).t, stops[3].arr + 120);
+  assert.equal(pt(late, 7).t, stops[7].dep + 120, 'my stop: departure (as on the board), shifted too');
+  assert.equal(V.track(stops, 7, at(expected + 99999), 1, BOX).drift, 1800, 'drift clamped');
+
+  const data = P.encodeVehicle({ tripId: 'x', status: 0, posTs: expected + 120, zoom: 1, t: late });
+  const d = W.decodeVehicle(data);
+  assert.equal(d.points.find((q) => q.k === 3).t, stops[3].arr + 120, 'absolute time restored on watch');
+  assert.equal(d.points.find((q) => q.k === 1).t, stops[1].dep);
+  assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET);
+});

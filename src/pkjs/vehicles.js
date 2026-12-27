@@ -2,6 +2,7 @@
 // geometry that turns a trip's stops + a vehicle position into a few watch-pixel points.
 var gtfsrt = require('./gtfsrt');
 var STATUS = require('./protocol').STATUS;
+var toEpoch = require('./time').stockholmToEpoch;
 
 var FEED_URL = 'https://opendata.samtrafiken.se/gtfs-rt/skane/VehiclePositions.pb';
 
@@ -82,7 +83,11 @@ function tripStops(json) {
   if (!json || !Array.isArray(json.calls)) throw err(STATUS.BAD_DATA, 'no calls');
   return json.calls.map(function (c) {
     var s = (c && c.stop) || {};
-    return { name: String(s.name || ''), areaId: String(s.area_id || ''), id: String(s.id || ''), lat: +s.lat, lon: +s.lon };
+    // Live times where present (actual times once passed), else scheduled. Epoch seconds or null.
+    var arr = toEpoch(c.realtimeArrival) || toEpoch(c.scheduledArrival);
+    var dep = toEpoch(c.realtimeDeparture) || toEpoch(c.scheduledDeparture);
+    return { name: String(s.name || ''), areaId: String(s.area_id || ''), id: String(s.id || ''), lat: +s.lat, lon: +s.lon,
+             arr: arr || dep, dep: dep || arr };
   }).filter(function (s) { return isFinite(s.lat) && isFinite(s.lon) && (s.lat || s.lon); });
 }
 
@@ -126,6 +131,16 @@ function locate(pts, v) {
 }
 
 var FLAG = { PASSED: 1, MINE: 2, END: 4 };
+
+// The trip (with its time predictions) is cached for 5 min, but positions arrive every 15 s.
+// Compare when the trip predicted the vehicle to be where it is now with the position's timestamp,
+// and shift upcoming predictions by the difference: fresh ETAs without refetching the trip.
+function timeDrift(stops, p, veh, offRoute, waiting) {
+  var seg = Math.floor(p), a = stops[seg], b = stops[seg + 1];
+  if (waiting || offRoute > 300 || !veh.ts || !a || !b || a.dep == null || b.arr == null) return 0;
+  var expected = a.dep + (b.arr - a.dep) * Math.max(0, Math.min(1, p - seg));
+  return Math.round(Math.max(-600, Math.min(1800, veh.ts - expected)));
+}
 
 // Drop the city prefix when it's the user's own city ("Malmö Triangeln" -> "Triangeln"), but not
 // when little is left ("Lund C" stays). Capped so a 60-stop route still fits one AppMessage.
@@ -189,9 +204,14 @@ function track(stops, myIdx, veh, zoom, box, opts) {
     idx = idx.filter(function (k, ii) { return ii % step === 0 || k === myIdx || k === from || k === to; });
   }
   var city = String(stops[myIdx].name || '').split(' ')[0];
+  var drift = timeDrift(stops, p, veh, loc.off, waiting);
   var points = idx.map(function (k) {
-    var q = px(pts[k]);
-    return { x: q.x, y: q.y, k: k, name: shortName(stops[k].name, city),
+    var q = px(pts[k]), s = stops[k], passedK = k < p - 1e-6;
+    // Passed: when it left (the trip's live/actual time). Ahead: predicted arrival + drift, except
+    // my stop, which uses departure like the board does (they differ at timed stops / layovers).
+    var ahead = k === myIdx ? s.dep : s.arr;
+    var t = passedK ? s.dep : (ahead != null ? ahead + drift : null);
+    return { x: q.x, y: q.y, k: k, name: shortName(s.name, city), t: t || null,
              flags: (k < p - 1e-6 ? FLAG.PASSED : 0) | (k === myIdx ? FLAG.MINE : 0) | (k === 0 || k === n - 1 ? FLAG.END : 0) };
   });
   var v = px(vp);
@@ -201,7 +221,7 @@ function track(stops, myIdx, veh, zoom, box, opts) {
     bearing: isFinite(veh.bearing) ? Math.round(veh.bearing) : -1,
     stopsAway: stopsAway, meters: Math.round(meters), passed: passed, atStop: atStop, waiting: waiting,
     nextName: shortName(stops[next] && stops[next].name, city), myName: shortName(stops[myIdx].name, city), myK: myIdx,
-    offRoute: Math.round(loc.off)
+    offRoute: Math.round(loc.off), drift: drift
   };
 }
 
