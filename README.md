@@ -99,5 +99,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 
 ## Status
 - Phases 0–5 are implemented and tested in the emulator with demo data and with Node tests against synthetic fixtures.
-- **Still to verify on hardware:** live API data, the settings page on Android, touch, and installation on the Pebble Time 2.
+- Verified on hardware (2026-12-27): installs on a Pebble Time 2 via the LAN Dev Connection (`pebble install --phone <IP>`) from an Android phone, and runs with live Trafiklab data.
 - Phase 6 (vehicle tracking) is not started. The protocol reserves `tripRef`, and details shows "Vehicle: Not available yet".
