@@ -92,7 +92,10 @@ function entries(s) {
   var out = [];
   s.trips.forEach(function (t) {
     if (!t.enabled) return;
-    out.push({ kind: 'trip', name: shortStop(t.from.name) + ' → ' + shortStop(t.to.name),
+    // Without the city both ends can read the same ("Centralstation → Centralstation"): then keep it.
+    var from = shortStop(t.from.name), to = shortStop(t.to.name);
+    if (from === to) { from = t.from.name; to = t.to.name; }
+    out.push({ kind: 'trip', name: from + ' → ' + to,
                key: 'trip:' + t.from.areaId + '>' + t.to.areaId,
                stop: { areaId: t.from.areaId, name: t.from.name }, to: t.to });
   });

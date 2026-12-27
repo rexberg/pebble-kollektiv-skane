@@ -35,4 +35,7 @@ test('entries: enabled trips first (short names), then enabled stops', () => {
   assert.equal(e[0].stop.areaId, '740016461');
   assert.equal(e[0].to.areaId, '740016946');
   assert.equal(settings.shortStop('Lund C'), 'Lund C');
+  const same = settings.entries(settings.sanitize({ trips: [{ from: { areaId: '740000003', name: 'Malmö Centralstation' },
+    to: { areaId: '740000120', name: 'Lund Centralstation' } }] }));
+  assert.equal(same[0].name, 'Malmö Centralstation → Lund Centralstation', 'ambiguous short names keep the city');
 });
