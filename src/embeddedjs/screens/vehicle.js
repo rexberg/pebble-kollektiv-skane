@@ -199,7 +199,7 @@ export default function vehicleScreen(app, stopIdx, d) {
 			const { render, W, H, colors } = ui;
 			const v = data(), now = nowSec();
 			render.fillRectangle(colors.bg, 0, 0, W, H);
-			header(ui, d.line + "  " + d.dest.replace(/ via .*$/i, ""));
+			header(ui, d.dest.replace(/ via .*$/i, ""), undefined, undefined, d.line);
 			if (hasMap(v)) drawMap(v);
 			statusBar(v, now);
 		},

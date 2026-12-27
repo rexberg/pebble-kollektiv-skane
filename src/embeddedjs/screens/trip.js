@@ -45,9 +45,11 @@ export default function tripScreen(app, stopIdx, d) {
 			const { render, W, H, fonts, colors } = ui;
 			const t = trip(), now = nowSec();
 			render.fillRectangle(colors.bg, 0, 0, W, H);
-			let sub = "Expected arrivals - Select: destination", subBg;
+			// Which departure this is: "Departs 12:58 from Malmö C", plus the Select hint if it fits.
+			let sub = (d.departed ? "Left " : "Departs ") + clock(d.pred) + " from " + stopName(), subBg;
+			if (render.getTextWidth(sub + " - Select: dest.", fonts.small) <= W - 12) sub += " - Select: dest.";
 			if (t && t.status !== STATUS.OK) { sub = STATUS_TEXT[t.status] ?? "Error"; subBg = colors.stale; }
-			header(ui, d.line + "  " + d.dest.replace(/ via .*$/i, ""), sub, subBg);
+			header(ui, d.dest.replace(/ via .*$/i, ""), fit(render, sub, fonts.small, W - 12), subBg, d.line);
 			if (!t) { centered(ui, ["Loading stops..."], 100); return; }
 			const n = t.n;
 			if (!n) { centered(ui, ["No stop list for", "this trip"], 90); return; }

@@ -43,17 +43,25 @@ export function createUI() {
 const CLOCK_H = 16, TITLE_H = 18, SUB_H = 14;
 export const HEADER_H = CLOCK_H + TITLE_H, HEADER_SUB_H = HEADER_H + SUB_H;
 
-export function header(ui, title, sub, subBg) {
+// badge (optional): line label drawn as a white box before the title, e.g. "8" or "SE1".
+export function header(ui, title, sub, subBg, badge) {
 	const { render, W, fonts, colors } = ui;
 	render.fillRectangle(colors.header, 0, 0, W, HEADER_H);
 	const now = clock(nowSec());
 	render.drawText(now, fonts.smallBold, colors.headerFg, (W - render.getTextWidth(now, fonts.smallBold)) >> 1, -1);
+	let x = 6;
+	if (badge) {
+		const bw = render.getTextWidth(badge, fonts.row) + 8;
+		render.fillRectangle(colors.headerFg, 3, CLOCK_H, bw, TITLE_H);
+		render.drawText(badge, fonts.row, colors.header, 7, CLOCK_H - 4);
+		x = bw + 8;
+	}
 	let t = title;
-	if (render.getTextWidth(t, fonts.row) > W - 12) {
-		while (t.length > 1 && render.getTextWidth(t + "..", fonts.row) > W - 12) t = t.slice(0, -1);
+	if (render.getTextWidth(t, fonts.row) > W - x - 6) {
+		while (t.length > 1 && render.getTextWidth(t + "..", fonts.row) > W - x - 6) t = t.slice(0, -1);
 		t += "..";
 	}
-	render.drawText(t, fonts.row, colors.headerFg, 6, CLOCK_H - 4);
+	render.drawText(t, fonts.row, colors.headerFg, x, CLOCK_H - 4);
 	if (sub !== undefined) {
 		render.fillRectangle(subBg ?? colors.line, 0, HEADER_H, W, SUB_H);
 		render.drawText(sub, fonts.small, colors.fg, 6, HEADER_H - 3);

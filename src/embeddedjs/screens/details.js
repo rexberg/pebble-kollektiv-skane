@@ -45,7 +45,7 @@ export default function detailsScreen(app, stopIdx, d) {
 			const { render, W, H, fonts, colors } = ui;
 			const now = nowSec();
 			render.fillRectangle(colors.bg, 0, 0, W, H);
-			header(ui, d.line + "  " + d.dest);
+			header(ui, d.dest, undefined, undefined, d.line);
 			const c = countdown(d.pred, now);
 			let status, sc = colors.fg;
 			if (d.departed) { const m = Math.round((now - d.pred) / 60); status = m < 1 ? "Departed just now" : `Departed ${m} min ago`; sc = colors.muted; }
