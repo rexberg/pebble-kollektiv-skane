@@ -1,0 +1,47 @@
+// Screen 3: details for one departure (snapshot taken when opened; countdown stays live).
+import { header } from "../lib/ui";
+import { nowSec, clock, countdown, delayText, fit } from "../lib/format";
+
+export default function detailsScreen(app, stopIdx, d) {
+	let tick;
+	return {
+		name: "details",
+		onEnter() { tick = setInterval(() => app.redraw(), 10000); },
+		onExit() { clearInterval(tick); },
+		draw() {
+			const { ui, state } = app;
+			const { render, W, H, fonts, colors } = ui;
+			const now = nowSec();
+			render.fillRectangle(colors.bg, 0, 0, W, H);
+			header(ui, d.line + "  " + d.dest);
+			const c = countdown(d.pred, now);
+			let status, sc = colors.fg;
+			if (d.cancelled) { status = "CANCELLED"; sc = colors.cancel; }
+			else if (!d.rt) status = "Scheduled (no live data)";
+			else if (Math.abs(d.delay) >= 60) { status = "Late " + delayText(d.delay); sc = colors.late; }
+			else status = "On time";
+			const rows = [
+				["Stop", state.boards[stopIdx]?.stopName ?? state.stops[stopIdx] ?? ""],
+				["Departs", c.small ? `in ${c.big} min` : c.big],
+				["Scheduled", clock(d.sched)],
+				["Expected", d.rt ? clock(d.pred) : "-"],
+				["Delay", d.rt ? (delayText(d.delay) || "0 min") : "unknown"],
+				["Platform", d.platform || "-"],
+				["Live data", d.rt ? "Yes" : "No"],
+				["Vehicle", "Not available yet"]
+			];
+			let y = 32;
+			render.drawText(fit(render, status, fonts.row, W - 12), fonts.row, sc, 6, y);
+			y += 22;
+			for (const [label, value] of rows) {
+				render.drawText(label, fonts.small, colors.muted, 6, y + 3);
+				render.drawText(fit(render, String(value), fonts.row, W - 80), fonts.row, colors.fg, 76, y);
+				y += 21;
+			}
+		},
+		onButton(type) {
+			if (type === "back" || type === "select") app.pop();
+		},
+		onTap() { app.pop(); }
+	};
+}

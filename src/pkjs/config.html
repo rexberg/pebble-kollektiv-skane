@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skånetrafiken Live settings</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --fg:#1b1b1b; --muted:#666; --line:#ddd; --accent:#0b4a8b; --danger:#a40000; --ok:#1d6b2b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121212; --card:#1e1e1e; --fg:#eee; --muted:#9a9a9a; --line:#333; --accent:#6ea8ff; --danger:#ff7676; --ok:#7bd88f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui, sans-serif; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:20px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  input[type=text], input[type=password], input[type=number], input[type=search], select { width:100%; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); }
+  button { font:inherit; padding:9px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; }
+  button.ghost { background:transparent; color:var(--accent); }
+  button.small { padding:4px 10px; font-size:14px; }
+  button.danger { border-color:var(--danger); color:var(--danger); background:transparent; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row > .grow { flex:1 1 160px; }
+  label.check { display:flex; gap:8px; align-items:center; padding:4px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .status { min-height:1.4em; font-size:14px; margin-top:6px; }
+  .status.err { color:var(--danger); } .status.ok { color:var(--ok); }
+  .result { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--line); gap:8px; }
+  .stop-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .stop-name { font-weight:600; }
+  .lines { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:2px 10px; }
+  .footer { position:sticky; bottom:0; background:var(--bg); padding:10px 0 calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .footer button { width:100%; padding:12px; }
+</style>
+</head>
+<body>
+<h1>Skånetrafiken Live</h1>
+<div id="conn" class="status muted">Connecting to phone app…</div>
+
+<h2>Trafiklab API key</h2>
+<div class="card">
+  <p class="muted">Use a key for the <b>Trafiklab Realtime API</b> (free at trafiklab.se). It is stored only on this phone.</p>
+  <div class="row">
+    <input class="grow" id="apiKey" type="password" autocomplete="off" placeholder="Paste API key">
+    <button class="ghost" id="testKey">Test</button>
+  </div>
+  <div id="keyStatus" class="status"></div>
+</div>
+
+<h2>Favourite stops</h2>
+<div id="stops"></div>
+<div class="card">
+  <div class="row">
+    <input class="grow" id="q" type="search" placeholder="Search stop, e.g. Malmö C" autocomplete="off">
+    <button id="search">Search</button>
+  </div>
+  <div id="searchStatus" class="status"></div>
+  <div id="results"></div>
+</div>
+
+<h2>Display</h2>
+<div class="card">
+  <div class="row">
+    <label class="grow">Departures shown<br><input id="limit" type="number" min="1" max="10"></label>
+    <label class="grow">Refresh every (s)<br><input id="refreshSec" type="number" min="15" max="600"></label>
+  </div>
+  <label class="check"><input type="checkbox" id="showNoRt"> Show departures without live data</label>
+  <label class="check"><input type="checkbox" id="showPlatform"> Show platform</label>
+  <label class="check"><input type="checkbox" id="showDelay"> Show delay</label>
+  <label class="check"><input type="checkbox" id="autoOpenFirst"> Open first stop at startup</label>
+  <label class="check"><input type="checkbox" id="demo"> Demo data (only while no API key is set)</label>
+</div>
+
+<div class="footer">
+  <button id="save">Save to watch</button>
+  <div id="saveStatus" class="status"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var state = { settings: null, hasKey: false, lines: {} };
+  var $ = function (id) { return document.getElementById(id); };
+  var ERR = { 1: 'No internet connection', 2: 'Invalid API key', 3: 'API limit reached, try again shortly', 4: 'Trafiklab is unavailable', 5: 'Unexpected response', 6: 'Enter an API key first' };
+
+  function status(el, text, kind) { el.textContent = text || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
+  function errText(r) { return ERR[r && r.code] || (r && r.error) || 'Something went wrong'; }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), attrs[k]);
+      else if (k === 'checked' || k === 'value') e[k] = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+
+  // ---- messaging with the app's PKJS ----
+  var ready = new Promise(function (resolve) {
+    if (!window.Pebble || !Pebble.addEventListener) return resolve(false);
+    var done = false;
+    Pebble.addEventListener('ready', function (e) {
+      if (!done && (!e || !e.target || e.target === 'pkjs')) { done = true; resolve(true); }
+    });
+    setTimeout(function () { if (!done) { done = true; resolve(true); } }, 4000);
+  });
+
+  function call(msg) {
+    return ready.then(function (ok) {
+      if (!ok || !Pebble.sendMessage) throw { error: 'Open this page from the Pebble app' };
+      return Pebble.sendMessage('pkjs', msg);
+    }).then(function (res) {
+      if (typeof res === 'string') { try { res = JSON.parse(res); } catch (e) {} }
+      if (res && res.data && res.ok === undefined) res = res.data;
+      if (!res || res.ok === false) throw res || {};
+      return res;
+    });
+  }
+
+  // ---- rendering ----
+  function render() {
+    var s = state.settings;
+    ['limit', 'refreshSec'].forEach(function (k) { $(k).value = s[k]; });
+    ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { $(k).checked = !!s[k]; });
+    $('apiKey').placeholder = state.hasKey ? 'Key saved (enter a new one to replace)' : 'Paste API key';
+    renderStops();
+  }
+
+  function renderStops() {
+    var box = $('stops');
+    box.innerHTML = '';
+    var stops = state.settings.stops;
+    if (!stops.length) box.appendChild(el('div', { 'class': 'card muted', text: 'No stops yet. Search below to add one.' }));
+    stops.forEach(function (stop, i) {
+      var linesBox = el('div', { 'class': 'lines', hidden: '' });
+      var summary = stop.lines === 'all' ? 'All lines' : 'Lines: ' + stop.lines.join(', ');
+      if (stop.directions !== 'all') summary += ' (' + stop.directions.length + ' directions)';
+      if (stop.platform) summary += ' · platform ' + stop.platform;
+      var card = el('div', { 'class': 'card' }, [
+        el('div', { 'class': 'stop-head' }, [
+          el('label', { 'class': 'check' }, [
+            el('input', { type: 'checkbox', checked: stop.enabled, onchange: function (e) { stop.enabled = e.target.checked; } }),
+            el('span', { 'class': 'stop-name', text: stop.name })
+          ]),
+          el('div', { 'class': 'row' }, [
+            el('button', { 'class': 'ghost small', text: '↑', 'aria-label': 'Move up', onclick: function () { move(i, -1); } }),
+            el('button', { 'class': 'ghost small', text: '↓', 'aria-label': 'Move down', onclick: function () { move(i, 1); } }),
+            el('button', { 'class': 'danger small', text: 'Remove', onclick: function () { stops.splice(i, 1); renderStops(); } })
+          ])
+        ]),
+        el('div', { 'class': 'muted', text: summary }),
+        el('button', { 'class': 'ghost small', text: 'Choose lines', style: 'margin-top:8px', onclick: function () {
+          if (linesBox.hasAttribute('hidden')) { linesBox.removeAttribute('hidden'); loadLines(stop, linesBox); }
+          else linesBox.setAttribute('hidden', '');
+        } }),
+        linesBox
+      ]);
+      box.appendChild(card);
+    });
+  }
+
+  function move(i, d) {
+    var a = state.settings.stops, j = i + d;
+    if (j < 0 || j >= a.length) return;
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+    renderStops();
+  }
+
+  function loadLines(stop, box) {
+    box.innerHTML = '';
+    var st = el('div', { 'class': 'status muted', text: 'Loading lines departing in the next hour…' });
+    box.appendChild(st);
+    call({ op: 'lines', areaId: stop.areaId }).then(function (res) {
+      box.innerHTML = '';
+      renderLinePicker(stop, box, res.lines || [], res.platforms || []);
+    }, function (r) { status(st, errText(r), 'err'); });
+  }
+
+  function renderLinePicker(stop, box, served, platforms) {
+    var all = stop.lines === 'all';
+    var dirs = stop.directions === 'all' ? [] : stop.directions.slice();
+    var lineSet = all ? [] : stop.lines.slice();
+    var servedLines = served.map(function (l) { return l.line; });
+    var manual = lineSet.filter(function (l) { return servedLines.indexOf(l) < 0; });
+
+    var allBox = el('input', { type: 'checkbox', checked: all });
+    var grid = el('div', { 'class': 'grid' });
+    var checks = served.map(function (l) {
+      var checked = !all && (dirs.indexOf(l.key) >= 0 || (lineSet.indexOf(l.line) >= 0 && !dirs.some(function (k) { return k.indexOf(l.line + '|') === 0; })));
+      var cb = el('input', { type: 'checkbox', checked: checked, value: l.key });
+      grid.appendChild(el('label', { 'class': 'check' }, [cb, el('span', { text: l.line + ' → ' + l.dest })]));
+      return { cb: cb, l: l };
+    });
+    var manualIn = el('input', { type: 'text', value: manual.join(', '), placeholder: 'e.g. 5, 170' });
+    var platSel = el('select', {}, [el('option', { value: '', text: 'Any platform' })].concat(
+      platforms.concat(stop.platform && platforms.indexOf(stop.platform) < 0 ? [stop.platform] : []).map(function (p) {
+        return el('option', { value: p, text: 'Platform ' + p });
+      })));
+    platSel.value = stop.platform || '';
+
+    function apply() {
+      grid.style.opacity = allBox.checked ? '.4' : '1';
+      stop.platform = platSel.value;
+      if (allBox.checked) { stop.lines = 'all'; stop.directions = 'all'; return; }
+      var picked = checks.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.l; });
+      var extra = manualIn.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      var lines = [];
+      picked.forEach(function (l) { if (lines.indexOf(l.line) < 0) lines.push(l.line); });
+      extra.forEach(function (l) { if (lines.indexOf(l) < 0) lines.push(l); });
+      // Only keep direction filters for lines where not every served direction is ticked.
+      var keys = [];
+      lines.forEach(function (line) {
+        var forLine = checks.filter(function (c) { return c.l.line === line; });
+        var on = forLine.filter(function (c) { return c.cb.checked; });
+        if (on.length && on.length < forLine.length) on.forEach(function (c) { keys.push(c.l.key); });
+      });
+      stop.lines = lines.length ? lines : 'all';
+      stop.directions = keys.length ? keys : 'all';
+    }
+    [allBox, platSel, manualIn].concat(checks.map(function (c) { return c.cb; })).forEach(function (x) {
+      x.addEventListener('change', function () { if (x !== allBox && x !== platSel && x.checked) allBox.checked = false; apply(); });
+    });
+    apply();
+
+    box.appendChild(el('label', { 'class': 'check' }, [allBox, el('b', { text: 'All lines and directions' })]));
+    if (served.length) box.appendChild(grid);
+    else box.appendChild(el('div', { 'class': 'muted', text: 'No departures in the next hour, so no lines to pick from. Add lines manually below.' }));
+    box.appendChild(el('label', {}, ['Other lines (comma separated)', manualIn]));
+    box.appendChild(el('div', { style: 'margin-top:8px' }, [platSel]));
+    box.appendChild(el('div', { 'class': 'muted', text: 'Lines are taken from departures in the next 60 minutes.' }));
+  }
+
+  // ---- actions ----
+  function doSearch() {
+    var q = $('q').value.trim();
+    if (!q) return;
+    status($('searchStatus'), 'Searching…');
+    $('results').innerHTML = '';
+    call({ op: 'search', q: q }).then(function (res) {
+      var list = res.results || [];
+      status($('searchStatus'), list.length ? '' : 'No stops found');
+      list.forEach(function (r) {
+        var have = state.settings.stops.some(function (s) { return s.areaId === r.areaId; });
+        $('results').appendChild(el('div', { 'class': 'result' }, [
+          el('div', {}, [el('div', { text: r.name }), el('div', { 'class': 'muted', text: (r.modes || []).join(', ').toLowerCase() })]),
+          el('button', { 'class': 'small' + (have ? ' ghost' : ''), text: have ? 'Added' : 'Add', onclick: function (e) {
+            if (have) return;
+            state.settings.stops.push({ areaId: r.areaId, name: r.name, platform: '', enabled: true, lines: 'all', directions: 'all' });
+            have = true; e.target.textContent = 'Added'; e.target.className = 'small ghost';
+            renderStops();
+          } })
+        ]));
+      });
+    }, function (r) { status($('searchStatus'), errText(r), 'err'); });
+  }
+
+  function collect() {
+    var s = state.settings;
+    s.limit = +$('limit').value || 5;
+    s.refreshSec = +$('refreshSec').value || 30;
+    ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { s[k] = $(k).checked; });
+    return s;
+  }
+
+  function save() {
+    var key = $('apiKey').value.trim();
+    status($('saveStatus'), 'Saving…');
+    var msg = { op: 'save', settings: collect() };
+    if (key) msg.apiKey = key;
+    return call(msg).then(function (res) {
+      state.settings = res.settings; state.hasKey = res.hasKey;
+      $('apiKey').value = '';
+      render();
+      status($('saveStatus'), 'Saved. The watch updates in a moment.', 'ok');
+    }, function (r) { status($('saveStatus'), errText(r), 'err'); });
+  }
+
+  $('search').addEventListener('click', doSearch);
+  $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
+  $('save').addEventListener('click', save);
+  $('testKey').addEventListener('click', function () {
+    var key = $('apiKey').value.trim();
+    status($('keyStatus'), 'Testing…');
+    var p = key ? call({ op: 'save', settings: collect(), apiKey: key }) : Promise.resolve();
+    p.then(function (res) {
+      if (res) { state.settings = res.settings; state.hasKey = res.hasKey; $('apiKey').value = ''; render(); }
+      return call({ op: 'testKey' });
+    }).then(function () { status($('keyStatus'), 'Key works and is saved.', 'ok'); },
+            function (r) { status($('keyStatus'), errText(r), 'err'); });
+  });
+
+  call({ op: 'get' }).then(function (res) {
+    state.settings = res.settings; state.hasKey = res.hasKey;
+    status($('conn'), '');
+    render();
+  }, function (r) {
+    status($('conn'), errText(r), 'err');
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "_note": "Synthetic fixture shaped after the documented Trafiklab Realtime API schema. Replace/augment with recorded responses from tools/probe.js --save.",
+  "timestamp": "2026-12-27T10:00:05",
+  "query": { "queryTime": "2026-12-27T10:00:00", "query": "740000003" },
+  "stops": [ { "id": "740000003", "name": "Malmö C", "lat": 55.609, "lon": 13.0, "transport_modes": ["BUS", "TRAIN"], "alerts": [] } ],
+  "departures": [
+    {
+      "scheduled": "2026-12-27T10:02:00", "realtime": "2026-12-27T10:02:00", "delay": 0, "canceled": false, "is_realtime": true,
+      "route": { "name": null, "designation": "6", "transport_mode_code": 700, "transport_mode": "BUS", "direction": "Hyllie", "origin": { "id": "1", "name": "Bulltofta" }, "destination": { "id": "2", "name": "Hyllie" } },
+      "trip": { "trip_id": "1001", "start_date": "2026-12-27", "technical_number": 61 },
+      "agency": { "id": "a", "name": "Skånetrafiken", "operator": null },
+      "stop": { "id": "9022012080001001", "name": "Malmö C", "lat": 55.609, "lon": 13.0 },
+      "scheduled_platform": { "id": "p1", "designation": "A" }, "realtime_platform": { "id": "p1", "designation": "A" },
+      "alerts": [], "is_realtime_text": null
+    },
+    {
+      "scheduled": "2026-12-27T10:05:00", "realtime": "2026-12-27T10:08:00", "delay": 180, "canceled": false, "is_realtime": true,
+      "route": { "designation": "8", "transport_mode": "BUS", "direction": "Lindängen" },
+      "trip": { "trip_id": "1002", "start_date": "2026-12-27" },
+      "stop": { "id": "9022012080001002" },
+      "scheduled_platform": { "designation": "B" }, "realtime_platform": { "designation": "C" },
+      "alerts": []
+    },
+    {
+      "scheduled": "2026-12-27T10:07:00", "realtime": "2026-12-27T10:07:00", "delay": 0, "canceled": true, "is_realtime": true,
+      "route": { "designation": "3", "transport_mode": "BUS", "direction": "Ringlinjen" },
+      "trip": { "trip_id": "1003" },
+      "scheduled_platform": null, "realtime_platform": null, "alerts": []
+    },
+    {
+      "scheduled": "2026-12-27T10:10:00", "realtime": "2026-12-27T10:10:00", "delay": 0, "canceled": false, "is_realtime": false,
+      "route": { "designation": "1", "transport_mode": "BUS", "direction": "Gustav Adolfs torg" },
+      "trip": null, "scheduled_platform": null, "realtime_platform": null
+    },
+    {
+      "scheduled": "2026-12-27T10:12:00", "realtime": "2026-12-27T10:13:30", "delay": 90, "canceled": false, "is_realtime": true,
+      "route": { "designation": "Pågatåg", "transport_mode": "TRAIN", "direction": "Helsingborg C" },
+      "trip": { "trip_id": "1005" },
+      "scheduled_platform": { "designation": "1b" }, "realtime_platform": null
+    },
+    {
+      "scheduled": "2026-12-27T10:20:00", "realtime": "2026-12-27T10:20:00", "delay": 0, "canceled": false, "is_realtime": true,
+      "route": { "designation": "8", "transport_mode": "BUS", "direction": "Hyllie" },
+      "trip": { "trip_id": "1006" }
+    },
+    { "scheduled": null, "route": { "designation": "X" } },
+    null
+  ]
+}

@@ -1,0 +1,61 @@
+// Shared drawing resources and primitives for the 200x228 Emery display.
+import Poco from "commodetto/Poco";
+
+export function createUI() {
+	const render = new Poco(screen);
+	const c = (r, g, b) => render.makeColor(r, g, b);
+	return {
+		render,
+		W: render.width,
+		H: render.height,
+		fonts: {
+			title: new render.Font("Gothic-Bold", 24),
+			row: new render.Font("Gothic-Bold", 18),
+			small: new render.Font("Gothic-Regular", 14),
+			smallBold: new render.Font("Gothic-Bold", 14),
+			big: new render.Font("Gothic-Bold", 28),
+			body: new render.Font("Gothic-Regular", 18)
+		},
+		colors: {
+			bg: c(255, 255, 255),
+			fg: c(0, 0, 0),
+			muted: c(85, 85, 85),
+			header: c(0, 0, 85),
+			headerFg: c(255, 255, 255),
+			badge: c(0, 85, 170),
+			badgeTrain: c(85, 0, 85),
+			badgeFg: c(255, 255, 255),
+			select: c(170, 255, 255),
+			late: c(170, 85, 0),
+			cancel: c(170, 0, 0),
+			stale: c(255, 170, 0),
+			ok: c(0, 85, 0),
+			demo: c(255, 255, 85),
+			line: c(170, 170, 170)
+		}
+	};
+}
+
+export function header(ui, title, sub, subBg) {
+	const { render, W, fonts, colors } = ui;
+	render.fillRectangle(colors.header, 0, 0, W, 30);
+	let t = title;
+	if (render.getTextWidth(t, fonts.title) > W - 12) {
+		while (t.length > 1 && render.getTextWidth(t + "..", fonts.title) > W - 12) t = t.slice(0, -1);
+		t += "..";
+	}
+	render.drawText(t, fonts.title, colors.headerFg, 6, 0);
+	if (sub !== undefined) {
+		render.fillRectangle(subBg ?? colors.line, 0, 30, W, 18);
+		render.drawText(sub, fonts.small, colors.fg, 6, 31);
+	}
+}
+
+export function centered(ui, lines, y) {
+	const { render, W, fonts, colors } = ui;
+	for (const line of lines) {
+		const w = render.getTextWidth(line, fonts.body);
+		render.drawText(line, fonts.body, colors.fg, Math.max(4, (W - w) >> 1), y);
+		y += fonts.body.height + 2;
+	}
+}

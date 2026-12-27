@@ -1,0 +1,151 @@
+// Skånetrafiken Live - watch app entry point. Renders only; the phone does all data work.
+import PebbleButton from "pebble/button";
+import Link from "./lib/messaging";
+import * as cache from "./lib/cache";
+import { TYPE, decodeStops, decodeBoard, decodeError } from "./lib/protocol";
+import { createUI } from "./lib/ui";
+import stopsScreen from "./screens/stops";
+import boardScreen from "./screens/board";
+import detailsScreen from "./screens/details";
+
+const ui = createUI();
+const stack = [];
+let autoOpened = false;
+
+const state = {
+	stops: [], stopsLoaded: false, boards: {}, refreshSec: 30,
+	autoOpen: true, showPlatform: true, showDelay: true, demo: false, error: 0
+};
+
+function applyStops(data, fromCache) {
+	const s = decodeStops(data);
+	const changed = s.stops.join("\n") !== state.stops.join("\n");
+	Object.assign(state, s, { stopsLoaded: true });
+	if (!fromCache) state.error = 0;
+	if (changed) {
+		state.boards = {};
+		s.stops.forEach((name, i) => {
+			const cached = cache.loadBoard(name);
+			if (cached) try { state.boards[i] = decodeBoard(cached); } catch {}
+		});
+		// Stop indices changed: drop back to the root list.
+		while (stack.length > 1) pop();
+	}
+	if (!autoOpened && stack.length === 1 && state.stops.length &&
+		(state.stops.length === 1 || state.autoOpen)) {
+		autoOpened = true;
+		app.openBoard(0);
+	}
+}
+
+const link = new Link({
+	onMessage(type, data) {
+		if (type === TYPE.STOPS) {
+			applyStops(data, false);
+			cache.saveStops(data);
+		}
+		else if (type === TYPE.BOARD) {
+			const b = decodeBoard(data);
+			const prev = state.boards[b.stopIdx];
+			// Keep cached rows when the phone reports an error without data.
+			if (b.status && !b.rows.length && prev) Object.assign(prev, { status: b.status });
+			else state.boards[b.stopIdx] = b;
+			if (b.rows.length && b.stopName) cache.saveBoard(b.stopName, data);
+			state.error = 0;
+		}
+		else if (type === TYPE.ERROR) {
+			state.error = decodeError(data).status;
+		}
+		redraw();
+	},
+	onConnect() {
+		link.send(TYPE.REQ_STOPS);
+		top()?.onReconnect?.();
+		redraw();
+	},
+	onDisconnect() { redraw(); }
+});
+
+const top = () => stack[stack.length - 1];
+
+function push(screen) {
+	top()?.onExit?.();
+	stack.push(screen);
+	screen.onEnter?.();
+	redraw();
+}
+
+function pop() {
+	if (stack.length <= 1) { watch.exit?.(); return; }
+	stack.pop().onExit?.();
+	top()?.onEnter?.();
+	redraw();
+}
+
+let pending = false;
+function redraw() {
+	if (pending) return;
+	pending = true;
+	setTimeout(() => {
+		pending = false;
+		const s = top();
+		if (!s) return;
+		ui.render.begin();
+		try { s.draw(); }
+		catch (e) { console.log("draw error: " + e + " " + e.stack); }
+		ui.render.end();
+	}, 50);
+}
+
+const app = {
+	ui, state, link, redraw, pop,
+	openBoard(i) { push(boardScreen(app, i)); },
+	openDetails(i, row) { push(detailsScreen(app, i, row)); },
+	requestBoard(i) { link.send(TYPE.REQ_BOARD, String(i)); },
+	refreshStops() { link.send(TYPE.REQ_STOPS); }
+};
+
+// Buttons: up/down repeat, select single + long (refresh). Back handled separately.
+new PebbleButton({
+	types: ["up", "down", "select"],
+	single: { repeat: 200 },
+	long: { delay: 600 },
+	onPush(pushed, type, recognizer) {
+		if (pushed) top()?.onButton?.(type, recognizer);
+	}
+});
+new PebbleButton({
+	type: "back",
+	single: true,
+	onPush(pushed, type, recognizer) {
+		if (pushed && recognizer === "single") top()?.onButton?.("back", "single");
+	}
+});
+
+// Touch: a tap is a touch-down followed by lift-off without much movement.
+try {
+	let down = null, last = null;
+	const touch = new device.sensor.Touch({
+		onSample() {
+			const pts = this.sample();
+			if (pts?.length) {
+				last = pts[0];
+				down ??= { x: last.x, y: last.y };
+			}
+			else if (down) {
+				if (last && Math.abs(last.x - down.x) < 15 && Math.abs(last.y - down.y) < 15)
+					top()?.onTap?.(down.x, down.y);
+				down = last = null;
+			}
+		}
+	});
+}
+catch (e) {
+	console.log("touch unavailable: " + e);
+}
+
+// Start from cache so something useful shows immediately, even offline.
+stack.push(stopsScreen(app));
+const cachedStops = cache.loadStops();
+if (cachedStops) try { applyStops(cachedStops, true); } catch (e) { console.log("bad cache: " + e); }
+redraw();

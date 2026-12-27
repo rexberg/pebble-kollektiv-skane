@@ -1,0 +1,17 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_mod.json",
+		"$(MODDABLE)/examples/manifest_typings.json"
+	],
+	"modules": {
+		"main": "./main",
+		"lib/protocol": "./lib/protocol",
+		"lib/messaging": "./lib/messaging",
+		"lib/cache": "./lib/cache",
+		"lib/format": "./lib/format",
+		"lib/ui": "./lib/ui",
+		"screens/stops": "./screens/stops",
+		"screens/board": "./screens/board",
+		"screens/details": "./screens/details"
+	}
+}

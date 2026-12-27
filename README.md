@@ -1,0 +1,89 @@
+# Skånetrafiken Live: Pebble Time 2
+
+A personal Pebble Time 2 (Emery) watchapp showing live Skånetrafiken departures, built with Pebble **Alloy** (Moddable JS).
+
+- **Watch** (`src/embeddedjs/`) renders the stop list, departure board and departure details with Poco. Countdowns tick locally, and the last board per stop is cached for offline display.
+- **Phone** (`src/pkjs/`) owns the settings, calls the Trafiklab Realtime API, filters and sorts, and sends compact boards to the watch.
+- **Settings page** (`src/pkjs/config.html`) is bundled into the app (`configPage`). It's where you enter the API key, search stops, pick lines/directions/platform, and set display preferences.
+
+## Data source
+[Trafiklab Realtime API](https://www.trafiklab.se/api/our-apis/trafiklab-realtime-apis/) (JSON, covers Skånetrafiken):
+- `GET /v1/departures/{areaId}`: departures for the next 60 minutes, with live time, delay, `canceled` and platform.
+- `GET /v1/stops/name/{query}`: stop search.
+
+Free Bronze keys allow 25 calls/min and 100k calls/month. The app refreshes only while a board is open (default every 30 s), caches each stop for at least 15 s, keeps a 20/min local guard, and backs off exponentially on errors (30 s up to 5 min).
+
+GTFS-RT `VehiclePositions` (GTFS Regional) is reserved for the planned vehicle tracking feature.
+
+## Getting an API key
+1. Create an account at <https://www.trafiklab.se/> and a project.
+2. Add the **Trafiklab Realtime APIs** to the project and copy its key.
+3. Open the app settings in the Pebble phone app and paste it. The key is stored only in the phone app's local storage. It is never in this repo or in the `.pbw`.
+
+## Build & run
+Requirements: macOS with Homebrew.
+```sh
+brew install node libpng uv
+uv tool install --python 3.13 pebble-tool   # Python 3.14 is not supported yet
+pebble sdk install latest                    # SDK 4.44 at the time of writing
+
+pebble build
+pebble install --emulator emery              # emulator
+pebble install --phone <PHONE_IP>            # Pebble Time 2 via the phone app's developer connection
+node --test tests/                           # unit + integration tests (no network)
+```
+Without an API key the app shows clearly labelled **demo data**, so the UI can be tried in the emulator.
+
+API prototype (Phase 1):
+```sh
+TRAFIKLAB_KEY=... node tools/probe.js "Malmö C"          # search + next departures
+TRAFIKLAB_KEY=... node tools/probe.js --id 740000003 --lines 3,8 --save
+```
+`--save` writes the raw response to `tests/fixtures/*.raw.json`. These files are gitignored; review them, then rename to keep them as fixtures.
+
+## Watch controls
+| Screen | Up/Down | Select | Long Select | Back | Touch |
+|---|---|---|---|---|---|
+| Stops | move | open board | refresh stops | exit | tap stop |
+| Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
+| Details | – | back | – | back | tap to go back |
+
+Status is never shown by colour alone:
+- Delay is shown as `+3 min`.
+- A cancelled departure is struck through and labelled `Cancelled`.
+- A departure without live data shows `~ scheduled` and a `~` before the minutes.
+- The banner shows `Updated HH:MM`, `Stale - updated HH:MM`, or `No phone - data from HH:MM`.
+
+## Message protocol (v1)
+AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated by `\x1e`, with fields separated by `\x1f`.
+
+| TYPE | Direction | DATA |
+|---|---|---|
+| 1 STOPS | phone→watch | `refreshSec, prefFlags` then `idx, name` per stop |
+| 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripRef` |
+| 3 ERROR | phone→watch | status code |
+| 10 REQ_STOPS | watch→phone | – |
+| 11 REQ_BOARD | watch→phone | stop index |
+
+- **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID.
+- **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo.
+- **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops.
+
+A 10-row board is under 1 KB. The watch opens AppMessage with a 2 KB inbox.
+
+API times are Swedish local time without an offset. `src/pkjs/time.js` converts them to UTC epoch seconds using the EU DST rules, so the result doesn't depend on the phone's timezone.
+
+## Platform notes (verified with SDK 4.44)
+- **Module names:** Alloy watch modules must be listed in `src/embeddedjs/manifest.json`. Under `"*"` they are flattened to basenames, so this project maps them explicitly (`"lib/ui": "./lib/ui"`) to keep relative imports working.
+- **VM memory:** the default XS VM sizes ran out of memory at startup. `src/c/mdbl.c` sets stack 6 KB, slots 40 KB and chunks 28 KB, within the ~122 KB app heap. `pebble build --debug` enables xsbug and memory instrumentation.
+- **AppMessage:** opening at maximum size costs 8 KB of heap each way, so the watch requests 2 KB in and 256 B out. `onWritable` fires after every completed write, not only on connect.
+- **Redraws:** several `render.begin()/end()` cycles within one display frame can lose content, so redraws are coalesced over 50 ms.
+- **Buttons:** the Back button supports single click only (no long press). At the root screen the app calls `watch.exit()`.
+- **Touch:** available as `device.sensor.Touch` (`sample()` returns `[{x, y}]` while touching). The emulator can't generate touch events, so test touch on the watch.
+- **Settings page:** `configPage` requires Pebble mobile app 2.0+. Messaging between the page and the app is `Pebble.sendMessage('pkjs', msg)` ↔ `configmessage` / `e.respond()`.
+- **Network permissions:** declared in `package.json` → `usesPermissions` (Internet: `realtime-api.trafiklab.se`, `opendata.samtrafiken.se`).
+
+## Status
+- Phases 0–5 are implemented and tested in the emulator with demo data and with Node tests against synthetic fixtures.
+- **Still to verify on hardware:** live API data, the settings page on Android, touch, and installation on the Pebble Time 2.
+- Phase 6 (vehicle tracking) is not started. The protocol reserves `tripRef`, and details shows "Vehicle: Not available yet".

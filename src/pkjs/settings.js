@@ -1,0 +1,66 @@
+// Persistent settings on the phone (authoritative copy). `store` is a
+// localStorage-compatible object (getItem/setItem).
+var SCHEMA = 1;
+var KEY = 'settings';
+var API_KEY = 'apiKey';
+
+var DEFAULTS = {
+  schemaVersion: SCHEMA,
+  stops: [],           // [{areaId, name, platform, enabled, lines:'all'|[], directions:'all'|[]}]
+  limit: 5,
+  refreshSec: 30,
+  showNoRt: true,
+  showPlatform: true,
+  showDelay: true,
+  autoOpenFirst: true,
+  demo: true           // demo data until an API key is configured
+};
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function sanitizeStop(s) {
+  return {
+    areaId: String(s.areaId || ''),
+    name: String(s.name || s.areaId || ''),
+    platform: s.platform ? String(s.platform) : '',
+    enabled: s.enabled !== false,
+    lines: Array.isArray(s.lines) ? s.lines.map(String) : 'all',
+    directions: Array.isArray(s.directions) ? s.directions.map(String) : 'all'
+  };
+}
+
+function sanitize(raw) {
+  var s = clone(DEFAULTS);
+  if (raw && typeof raw === 'object') {
+    Object.keys(DEFAULTS).forEach(function (k) {
+      if (raw[k] !== undefined && typeof raw[k] === typeof DEFAULTS[k]) s[k] = raw[k];
+    });
+    if (Array.isArray(raw.stops)) s.stops = raw.stops.filter(function (x) { return x && x.areaId; }).map(sanitizeStop);
+  }
+  s.limit = Math.max(1, Math.min(10, Math.round(s.limit)));
+  s.refreshSec = Math.max(15, Math.min(600, Math.round(s.refreshSec)));
+  s.schemaVersion = SCHEMA;
+  return s;
+}
+
+function load(store) {
+  var raw = null;
+  try { raw = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+  return sanitize(raw);
+}
+
+function save(store, s) {
+  var clean = sanitize(s);
+  store.setItem(KEY, JSON.stringify(clean));
+  return clean;
+}
+
+function getApiKey(store) { return store.getItem(API_KEY) || ''; }
+function setApiKey(store, k) { store.setItem(API_KEY, String(k || '').trim()); }
+
+function enabledStops(s) { return s.stops.filter(function (x) { return x.enabled; }); }
+
+module.exports = {
+  DEFAULTS: DEFAULTS, load: load, save: save, sanitize: sanitize,
+  getApiKey: getApiKey, setApiKey: setApiKey, enabledStops: enabledStops
+};
