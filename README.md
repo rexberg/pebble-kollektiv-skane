@@ -148,5 +148,6 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 
 ## License and data
 - **Code:** MIT, see [LICENSE](LICENSE).
+- **App store assets:** icons, banner and screenshots are in `store/` (regenerate with `tools/store-assets.py`).
 - **Transit data:** departures, stops and trips come from the [Trafiklab](https://www.trafiklab.se/) Realtime APIs under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which asks for credit to Trafiklab.se. The settings page carries that credit, and it also covers the recorded responses in `tests/fixtures/*-live.json`. Vehicle positions come from GTFS Regional, which is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (checked 2026-12-27).
 - Not affiliated with Skånetrafiken or Trafiklab.
