@@ -42,14 +42,26 @@
 
 <h2>Trafiklab API key</h2>
 <div class="card">
-  <div id="keyState" class="keystate none" role="status" aria-live="polite"></div>
-  <label for="apiKey" id="apiKeyLabel" class="muted">Key for the <b>Trafiklab Realtime API</b> (free at trafiklab.se). Stored only on this phone.</label>
+  <div id="api-state" class="keystate none" role="status" aria-live="polite"></div>
+  <label for="api-input" class="muted">Key for the <b>Trafiklab Realtime API</b> (free at trafiklab.se). Stored only on this phone.</label>
   <div class="row" style="margin-top:6px">
-    <input class="grow" id="apiKey" type="password" autocomplete="off" placeholder="Paste API key">
-    <button class="ghost" id="testKey">Test</button>
+    <input class="grow" id="api-input" type="password" autocomplete="off" placeholder="Paste API key">
+    <button class="ghost" id="api-test">Test</button>
   </div>
-  <div class="row" style="margin-top:8px"><button class="danger small" id="removeKey" hidden>Remove key</button></div>
-  <div id="keyStatus" class="status"></div>
+  <div class="row" style="margin-top:8px"><button class="danger small" id="api-remove" hidden>Remove key</button></div>
+  <div id="api-status" class="status"></div>
+</div>
+
+<h2>Vehicle tracking (optional)</h2>
+<div class="card">
+  <div id="rt-state" class="keystate none" role="status" aria-live="polite"></div>
+  <label for="rt-input" class="muted">Key for <b>GTFS Regional Realtime</b> (a separate Trafiklab API). It lets the watch show where a bus or train is right now.</label>
+  <div class="row" style="margin-top:6px">
+    <input class="grow" id="rt-input" type="password" autocomplete="off" placeholder="Paste GTFS Regional Realtime key">
+    <button class="ghost" id="rt-test">Test</button>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="danger small" id="rt-remove" hidden>Remove key</button></div>
+  <div id="rt-status" class="status"></div>
 </div>
 
 <h2>Favourite stops</h2>
@@ -84,9 +96,9 @@
 <script>
 (function () {
   'use strict';
-  var state = { settings: null, hasKey: false, keyHint: '', lastApi: null, lines: {} };
+  var state = { settings: null, keys: { api: {}, rt: {} }, lines: {} };
   var $ = function (id) { return document.getElementById(id); };
-  var ERR = { 1: 'No internet connection', 2: 'Invalid API key', 3: 'API limit reached, try again shortly', 4: 'Trafiklab is unavailable', 5: 'Unexpected response', 6: 'Enter an API key first' };
+  var ERR = { 1: 'No internet connection', 2: 'Invalid API key', 3: 'API limit reached, try again shortly', 4: 'Trafiklab is unavailable', 5: 'Unexpected response', 6: 'Enter an API key first', 9: 'Enter a tracking key first', 10: 'This phone app cannot download vehicle data' };
 
   function status(el, text, kind) { el.textContent = text || ''; el.className = 'status' + (kind ? ' ' + kind : ''); }
   function errText(r) { return ERR[r && r.code] || (r && r.error) || 'Something went wrong'; }
@@ -125,10 +137,19 @@
   }
 
   // ---- rendering ----
+  // Two keys share one UI: 'api' (Realtime API, required) and 'rt' (GTFS Regional Realtime, tracking).
+  var KEYS = {
+    api: { field: 'apiKey', test: 'testKey', remove: 'removeKey', name: 'API key',
+           none: function () { return state.settings && state.settings.demo ? 'The watch is showing demo data.' : 'The watch cannot load departures until a key is added.'; } },
+    rt: { field: 'rtKey', test: 'testRtKey', remove: 'removeRtKey', name: 'Tracking key',
+          none: function () { return 'Vehicle tracking is off.'; } }
+  };
+
   function applyKeyInfo(res) {
     if (!res) return;
     if (res.settings) state.settings = res.settings;
-    if ('hasKey' in res) { state.hasKey = res.hasKey; state.keyHint = res.keyHint || ''; state.lastApi = res.lastApi || null; }
+    if ('hasKey' in res) state.keys.api = { hasKey: res.hasKey, keyHint: res.keyHint || '', lastApi: res.lastApi || null };
+    if (res.rt) state.keys.rt = { hasKey: res.rt.hasKey, keyHint: res.rt.keyHint || '', lastApi: res.rt.lastApi || null };
   }
 
   function hhmm(ms) {
@@ -138,37 +159,37 @@
     return today ? t : d.toLocaleDateString() + ' ' + t;
   }
 
-  function renderKey() {
-    var box = $('keyState'), last = state.lastApi, icon, title, detail, kind;
-    if (!state.hasKey) {
-      kind = 'none'; icon = '○'; title = 'No API key saved';
-      detail = state.settings && state.settings.demo ? 'The watch is showing demo data.' : 'The watch cannot load departures until a key is added.';
+  function renderKey(id) {
+    var k = state.keys[id], def = KEYS[id], last = k.lastApi, icon, title, detail, kind;
+    var saved = def.name + ' saved (' + k.keyHint + ')';
+    if (!k.hasKey) {
+      kind = 'none'; icon = '○'; title = 'No ' + def.name.toLowerCase() + ' saved'; detail = def.none();
     } else if (last && last.ok) {
-      kind = 'ok'; icon = '✓'; title = 'API key saved (' + state.keyHint + ') and working';
-      detail = 'Last successful request ' + hhmm(last.at) + '.';
-    } else if (last && !last.ok && (last.code === 1)) {
-      kind = 'none'; icon = '!'; title = 'API key saved (' + state.keyHint + ')';
-      detail = 'Last request at ' + hhmm(last.at) + ' failed: no internet connection.';
-    } else if (last && !last.ok) {
-      kind = 'err'; icon = '✕'; title = 'API key saved (' + state.keyHint + '), but not working';
+      kind = 'ok'; icon = '✓'; title = saved + ' and working'; detail = 'Last successful request ' + hhmm(last.at) + '.';
+    } else if (last && last.code === 1) {
+      kind = 'none'; icon = '!'; title = saved; detail = 'Last request at ' + hhmm(last.at) + ' failed: no internet connection.';
+    } else if (last) {
+      kind = 'err'; icon = '✕'; title = saved + ', but not working';
       detail = 'Last request at ' + hhmm(last.at) + ' failed: ' + (ERR[last.code] || 'error') + '.';
     } else {
-      kind = 'none'; icon = '✓'; title = 'API key saved (' + state.keyHint + ')';
-      detail = 'Not used yet. Tap Test to check it.';
+      kind = 'none'; icon = '✓'; title = saved; detail = 'Not used yet. Tap Test to check it.';
     }
+    var box = $(id + '-state');
     box.className = 'keystate ' + kind;
     box.innerHTML = '';
     box.appendChild(el('span', { 'class': 'icon', 'aria-hidden': 'true', text: icon }));
     box.appendChild(el('div', {}, [el('b', { text: title }), el('span', { 'class': 'muted', text: detail })]));
-    $('apiKey').placeholder = state.hasKey ? 'Paste a new key to replace it' : 'Paste API key';
-    $('removeKey').hidden = !state.hasKey;
+    $(id + '-input').placeholder = k.hasKey ? 'Paste a new key to replace it' : 'Paste key';
+    $(id + '-remove').hidden = !k.hasKey;
   }
+
+  function renderKeys() { renderKey('api'); renderKey('rt'); }
 
   function render() {
     var s = state.settings;
     ['limit', 'refreshSec'].forEach(function (k) { $(k).value = s[k]; });
     ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { $(k).checked = !!s[k]; });
-    renderKey();
+    renderKeys();
     renderStops();
   }
 
@@ -310,13 +331,15 @@
   }
 
   function save() {
-    var key = $('apiKey').value.trim();
     status($('saveStatus'), 'Saving…');
     var msg = { op: 'save', settings: collect() };
-    if (key) msg.apiKey = key;
+    Object.keys(KEYS).forEach(function (id) {
+      var v = $(id + '-input').value.trim();
+      if (v) msg[KEYS[id].field] = v;
+    });
     return call(msg).then(function (res) {
       applyKeyInfo(res);
-      $('apiKey').value = '';
+      $('api-input').value = ''; $('rt-input').value = '';
       render();
       status($('saveStatus'), 'Saved. The watch updates in a moment.', 'ok');
     }, function (r) { status($('saveStatus'), errText(r), 'err'); });
@@ -325,30 +348,35 @@
   $('search').addEventListener('click', doSearch);
   $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
   $('save').addEventListener('click', save);
-  $('testKey').addEventListener('click', function () {
-    var key = $('apiKey').value.trim();
-    status($('keyStatus'), 'Testing…');
-    var p = key ? call({ op: 'save', settings: collect(), apiKey: key }) : Promise.resolve();
-    p.then(function (res) {
-      if (res) { applyKeyInfo(res); $('apiKey').value = ''; render(); }
-      if (!state.hasKey) throw { code: 6 };
-      return call({ op: 'testKey' });
-    }).then(function (res) {
-      applyKeyInfo(res); renderKey();
-      status($('keyStatus'), '');
-    }, function (r) {
-      status($('keyStatus'), errText(r), 'err');
-      call({ op: 'get' }).then(function (res) { applyKeyInfo(res); renderKey(); }, function () {});
+  Object.keys(KEYS).forEach(function (id) {
+    var def = KEYS[id];
+    $(id + '-test').addEventListener('click', function () {
+      var v = $(id + '-input').value.trim();
+      status($(id + '-status'), 'Testing…');
+      var msg = { op: 'save', settings: collect() };
+      msg[def.field] = v;
+      var p = v ? call(msg) : Promise.resolve();
+      p.then(function (res) {
+        if (res) { applyKeyInfo(res); $(id + '-input').value = ''; render(); }
+        if (!state.keys[id].hasKey) throw { code: id === 'rt' ? 9 : 6 };
+        return call({ op: def.test });
+      }).then(function (res) {
+        applyKeyInfo(res); renderKeys();
+        status($(id + '-status'), '');
+      }, function (r) {
+        status($(id + '-status'), errText(r), 'err');
+        call({ op: 'get' }).then(function (res) { applyKeyInfo(res); renderKeys(); }, function () {});
+      });
     });
-  });
-  $('removeKey').addEventListener('click', function (e) {
-    var b = e.target;
-    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Tap again to remove'; return; }
-    b.dataset.confirm = ''; b.textContent = 'Remove key';
-    call({ op: 'removeKey' }).then(function (res) {
-      applyKeyInfo(res); render();
-      status($('keyStatus'), 'Key removed.', 'ok');
-    }, function (r) { status($('keyStatus'), errText(r), 'err'); });
+    $(id + '-remove').addEventListener('click', function (e) {
+      var b = e.target;
+      if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Tap again to remove'; return; }
+      b.dataset.confirm = ''; b.textContent = 'Remove key';
+      call({ op: def.remove }).then(function (res) {
+        applyKeyInfo(res); render();
+        status($(id + '-status'), 'Key removed.', 'ok');
+      }, function (r) { status($(id + '-status'), errText(r), 'err'); });
+    });
   });
 
   call({ op: 'get' }).then(function (res) {

@@ -2,11 +2,12 @@
 import PebbleButton from "pebble/button";
 import Link from "./lib/messaging";
 import * as cache from "./lib/cache";
-import { TYPE, decodeStops, decodeBoard, decodeError } from "./lib/protocol";
+import { TYPE, FS_CHAR, decodeStops, decodeBoard, decodeError, decodeVehicle } from "./lib/protocol";
 import { createUI } from "./lib/ui";
 import stopsScreen from "./screens/stops";
 import boardScreen from "./screens/board";
 import detailsScreen from "./screens/details";
+import vehicleScreen from "./screens/vehicle";
 
 const ui = createUI();
 const stack = [];
@@ -14,7 +15,8 @@ let autoOpened = false;
 
 const state = {
 	stops: [], stopsLoaded: false, boards: {}, refreshSec: 30,
-	autoOpen: true, showPlatform: true, showDelay: true, demo: false, error: 0
+	autoOpen: true, showPlatform: true, showDelay: true, demo: false, tracking: false, error: 0,
+	vehicle: null
 };
 
 function applyStops(data, fromCache) {
@@ -52,6 +54,9 @@ const link = new Link({
 			else state.boards[b.stopIdx] = b;
 			if (b.rows.length && b.stopName) cache.saveBoard(b.stopName, data);
 			state.error = 0;
+		}
+		else if (type === TYPE.VEHICLE) {
+			state.vehicle = decodeVehicle(data);
 		}
 		else if (type === TYPE.ERROR) {
 			state.error = decodeError(data).status;
@@ -101,6 +106,8 @@ const app = {
 	ui, state, link, redraw, pop,
 	openBoard(i) { push(boardScreen(app, i)); },
 	openDetails(i, row) { push(detailsScreen(app, i, row)); },
+	openVehicle(i, row) { push(vehicleScreen(app, i, row)); },
+	requestVehicle(i, tripId, zoom) { link.send(TYPE.REQ_VEHICLE, i + FS_CHAR + tripId + FS_CHAR + zoom); },
 	requestBoard(i) { link.send(TYPE.REQ_BOARD, String(i)); },
 	refreshStops() { link.send(TYPE.REQ_STOPS); }
 };

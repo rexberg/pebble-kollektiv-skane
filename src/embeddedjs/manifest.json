@@ -12,6 +12,7 @@
 		"lib/ui": "./lib/ui",
 		"screens/stops": "./screens/stops",
 		"screens/board": "./screens/board",
-		"screens/details": "./screens/details"
+		"screens/details": "./screens/details",
+		"screens/vehicle": "./screens/vehicle"
 	}
 }

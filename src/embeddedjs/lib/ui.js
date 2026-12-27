@@ -31,6 +31,7 @@ export function createUI() {
 			stale: c(255, 170, 0),
 			ok: c(0, 85, 0),
 			demo: c(255, 255, 85),
+			vehicle: c(255, 85, 0),
 			line: c(170, 170, 170)
 		}
 	};

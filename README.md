@@ -13,7 +13,7 @@ A personal Pebble Time 2 (Emery) watchapp showing live Skånetrafiken departures
 
 Free Bronze keys allow 25 calls/min and 100k calls/month. The app refreshes only while a board is open (default every 30 s), caches each stop for at least 15 s, keeps a 20/min local guard, and backs off exponentially on errors (30 s up to 5 min).
 
-GTFS-RT `VehiclePositions` (GTFS Regional) is reserved for the planned vehicle tracking feature.
+Vehicle tracking uses GTFS-RT `VehiclePositions` from GTFS Regional (a separate, optional key) plus the Trafiklab Trips endpoint (beta) for the trip's stops and coordinates.
 
 ### What the live data looks like (checked 2026-12-27)
 - **Stop search:** handles å/ä/ö. Search results are stop groups (`area_type` `RIKSHALLPLATS`), and departures report a short stop ID (`"3"` for Malmö C).
@@ -36,6 +36,7 @@ GTFS-RT `VehiclePositions` (GTFS Regional) is reserved for the planned vehicle t
 1. Create an account at <https://www.trafiklab.se/> and a project.
 2. Add the **Trafiklab Realtime APIs** to the project and copy its key.
 3. Open the app settings in the Pebble phone app and paste it. The key is stored only in the phone app's local storage. It is never in this repo or in the `.pbw`.
+4. Optional, for vehicle tracking: add **GTFS Regional Realtime** to the same project and paste that key under *Vehicle tracking* in the settings page. Each key has its own status box (working / not working / not used yet).
 
 ## Build & run
 Requirements: macOS with Homebrew.
@@ -68,7 +69,8 @@ node tools/probe.js --id 740000003 --lines 3,8 --save
 |---|---|---|---|---|---|
 | Stops | move | open board | refresh stops | exit | tap stop |
 | Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
-| Details | – | back | – | back | tap to go back |
+| Details | – | track vehicle (if live), else back | – | back | tap the Vehicle row to track, elsewhere to go back |
+| Vehicle | Up: whole route · Down: near my stop | refresh now | – | details | tap to toggle zoom |
 
 Status is never shown by colour alone:
 - Delay is shown as `+3 min`.
@@ -82,14 +84,17 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | TYPE | Direction | DATA |
 |---|---|---|
 | 1 STOPS | phone→watch | `refreshSec, prefFlags` then `idx, name` per stop |
-| 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripRef` |
+| 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripId, trainNo` |
 | 3 ERROR | phone→watch | status code |
+| 4 VEHICLE | phone→watch | `tripId, status, posTs, fetchedAt, zoom, vx, vy, bearing, stopsAway, meters, state, nextStop, myStop` then points `x, y, flags` |
 | 10 REQ_STOPS | watch→phone | – |
 | 11 REQ_BOARD | watch→phone | stop index |
+| 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
 - **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID.
-- **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo.
-- **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops.
+- **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available.
+- **Vehicle points:** pixel coordinates in the 200×158 map area, already projected on the phone. Flags: 1 = passed, 2 = my stop, 4 = route end. `state`: 0 approaching, 1 passed, 2 at my stop. `bearing` −1 = unknown.
+- **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops, 8 no vehicle position, 9 no tracking key, 10 phone can't download binary data.
 
 A 10-row board is under 1 KB. The watch opens AppMessage with a 2 KB inbox.
 
@@ -108,4 +113,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 ## Status
 - Phases 0–5 are implemented and tested in the emulator with demo data and with Node tests against synthetic fixtures.
 - Verified on hardware (2026-12-27): installs on a Pebble Time 2 via the LAN Dev Connection (`pebble install --phone <IP>`) from an Android phone, and runs with live Trafiklab data.
-- Phase 6 (vehicle tracking) is not started. The protocol reserves `tripRef`, and details shows "Vehicle: Not available yet".
+- Phase 6 (vehicle tracking) is implemented. It's tested with Node tests (geometry on a recorded line 8 trip, feed source, end-to-end phone flow) and in the emulator with a simulated bus in demo mode. Not yet verified on the phone: binary download (`responseType = 'arraybuffer'`) in the Pebble Android app. If it isn't supported, the settings page and watch say "phone app cannot load vehicle data".
+- Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.

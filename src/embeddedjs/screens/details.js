@@ -4,6 +4,8 @@ import { nowSec, clock, countdown, delayText, fit } from "../lib/format";
 
 export default function detailsScreen(app, stopIdx, d) {
 	let tick;
+	// A live departure with a trip id has a vehicle in the GTFS-RT feed (verified against live data).
+	const trackable = () => app.state.tracking && d.rt && !d.cancelled && !!d.tripId;
 	return {
 		name: "details",
 		onEnter() { tick = setInterval(() => app.redraw(), 10000); },
@@ -28,22 +30,27 @@ export default function detailsScreen(app, stopIdx, d) {
 				["Delay", d.rt ? (delayText(d.delay) || "0 min") : "unknown"],
 				["Platform", d.platform || "-"],
 				d.num ? ["Train", d.num] : null,
-				["Vehicle", "Not available yet"]
+				["Vehicle", trackable() ? "Track  >" : !app.state.tracking ? "Add key on phone" : "No live position", trackable()]
 			];
 			let y = 32;
 			render.drawText(fit(render, status, fonts.row, W - 12), fonts.row, sc, 6, y);
 			y += 22;
 			for (const row of rows) {
 				if (!row) continue;
-				const [label, value] = row;
+				const [label, value, action] = row;
+				if (action) render.fillRectangle(colors.select, 0, y, W, 21);
 				render.drawText(label, fonts.small, colors.muted, 6, y + 3);
 				render.drawText(fit(render, String(value), fonts.row, W - 80), fonts.row, colors.fg, 76, y);
 				y += 21;
 			}
 		},
 		onButton(type) {
-			if (type === "back" || type === "select") app.pop();
+			if (type === "select" && trackable()) app.openVehicle(stopIdx, d);
+			else if (type === "back" || type === "select") app.pop();
 		},
-		onTap() { app.pop(); }
+		onTap(x, y) {
+			if (trackable() && y > app.ui.H - 50) app.openVehicle(stopIdx, d);
+			else app.pop();
+		}
 	};
 }

@@ -81,7 +81,7 @@ function sendStops() {
   var stops = isDemo(s) ? demoStops() : settings.enabledStops(s);
   var flags = (s.autoOpenFirst ? P.PREF.AUTO_OPEN : 0) | (s.showPlatform ? P.PREF.SHOW_PLATFORM : 0) |
               (s.showDelay ? P.PREF.SHOW_DELAY : 0) | (isDemo(s) ? P.PREF.DEMO : 0) |
-              (!isDemo(s) && settings.getRtKey(store) ? P.PREF.TRACKING : 0);
+              (isDemo(s) || settings.getRtKey(store) ? P.PREF.TRACKING : 0);
   send(P.TYPE.STOPS, P.encodeStops({ refreshSec: s.refreshSec, flags: flags }, stops));
   if (!isDemo(s)) {
     if (!settings.getApiKey(store)) sendError(P.STATUS.NO_KEY);
@@ -100,7 +100,7 @@ function demoBoard(idx) {
   var m = function (min) { return t + Math.round(min * 60); };
   var rows = idx === 0 ? [
     { line: '5', dest: 'Västra hamnen', sched: m(2), pred: m(2), delay: 0, platform: 'D', rt: true, mode: 'B' },
-    { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B' },
+    { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B', tripId: 'demo-8' },
     { line: 'SE8', dest: 'Sjöbo', sched: m(9), pred: m(9), delay: 0, platform: 'H', rt: true, cancelled: true, mode: 'B' },
     { line: 'Påg', dest: 'Helsingborgs central', sched: m(12), pred: m(12), delay: 0, platform: '', rt: false, mode: 'T', num: '1510' },
     { line: 'Øtåg', dest: 'Østerport', sched: m(21), pred: m(22.5), delay: 90, platform: '1b', rt: true, mode: 'T', num: '804' },
@@ -151,10 +151,28 @@ function sendBoard(idx) {
 // ---- vehicle tracking ----
 var MAP_BOX = { w: 200, h: 158, pad: 14 };	// watch map area below the header, above the status bar
 
+// Demo: a bus on the real line 8 stretch Fullriggaren -> Malmö C, moving one stop every ~40 s.
+var DEMO_ROUTE = [['Malmö Fullriggaren', 55.61818, 12.98182], ['Malmö Scaniabadet', 55.61605, 12.97579],
+  ['Malmö Turning Torso', 55.61215, 12.97748], ['Malmö Kockum Fritid', 55.60847, 12.97839],
+  ['Malmö Skeppsgatan', 55.60717, 12.98304], ['Malmö Anna Lindhs plats', 55.60867, 12.99543],
+  ['Malmö Centralstation', 55.60878, 13.00022], ['Malmö Djäknegatan', 55.60676, 13.00446],
+  ['Malmö Gustav Adolfs torg', 55.60248, 12.99975]].map(function (r) { return { name: r[0], lat: r[1], lon: r[2] }; });
+
+function demoVehicle(zoom) {
+  var p = (Date.now() / 40000) % 6.3;	// loops from Fullriggaren to just past Malmö C
+  var i = Math.floor(p), f = p - i, a = DEMO_ROUTE[i], b = DEMO_ROUTE[i + 1];
+  var veh = { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+  veh.bearing = (Math.atan2((b.lon - a.lon) * 0.566, b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+  return vehicles.track(DEMO_ROUTE, 6, veh, zoom, MAP_BOX);
+}
+
 function sendVehicle(idx, tripId, zoom) {
   var reply = function (status, extra) {
     send(P.TYPE.VEHICLE, P.encodeVehicle(Object.assign({ tripId: tripId, status: status, zoom: zoom, fetchedAt: nowSec() }, extra || {})));
   };
+  if (isDemo(current())) {
+    return tripId === 'demo-8' ? reply(P.STATUS.OK, { posTs: nowSec() - 3, t: demoVehicle(zoom) }) : reply(P.STATUS.NO_VEHICLE);
+  }
   if (!settings.getRtKey(store)) return reply(P.STATUS.NO_RT_KEY);
   var cached = lastDeps[idx];
   var dep = cached && cached.all.filter(function (d) { return d.tripId === tripId; })[0];
