@@ -27,7 +27,8 @@ export function decodeBoard(data) {
 			const f = r.split(FS), fl = Number(f[6]);
 			return {
 				line: f[0], dest: f[1], sched: Number(f[2]), pred: Number(f[3]), delay: Number(f[4]),
-				platform: f[5], rt: !!(fl & 1), cancelled: !!(fl & 2), hasTrip: !!(fl & 4), mode: f[7]
+				platform: f[5], rt: !!(fl & 1), cancelled: !!(fl & 2), hasTrip: !!(fl & 4), mode: f[7],
+				num: f[9] || ""
 			};
 		})
 	};

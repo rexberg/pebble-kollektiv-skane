@@ -41,7 +41,7 @@ function encodeBoard(board) {
   var out = [rec([board.stopIdx, board.stopName, board.fetchedAt || 0, board.status || 0])];
   (board.rows || []).forEach(function (d) {
     var flags = (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0) | (d.tripId ? FLAG.HAS_TRIP : 0);
-    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, '']));
+    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, '', d.num || '']));
   });
   return out.join(RS);
 }
@@ -56,7 +56,7 @@ function decodeBoard(data) {
       return {
         line: f[0], dest: f[1], sched: +f[2], pred: +f[3], delay: +f[4], platform: f[5],
         rt: !!(+f[6] & FLAG.RT), cancelled: !!(+f[6] & FLAG.CANCELLED), hasTrip: !!(+f[6] & FLAG.HAS_TRIP),
-        mode: f[7]
+        mode: f[7], num: f[9] || ''
       };
     })
   };

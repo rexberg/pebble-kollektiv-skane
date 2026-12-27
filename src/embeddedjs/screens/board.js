@@ -42,7 +42,7 @@ export default function boardScreen(app, stopIdx) {
 
 		// Destination
 		const x = BADGE_W + 10, maxW = W - x - RIGHT_W;
-		const dest = fit(render, d.dest, fonts.row, maxW);
+		const dest = fit(render, d.dest.replace(/ via .*$/i, ""), fonts.row, maxW);	// full text in details
 		render.drawText(dest, fonts.row, d.cancelled ? colors.muted : colors.fg, x, y - 1);
 		if (d.cancelled) render.fillRectangle(colors.cancel, x, y + 11, render.getTextWidth(dest, fonts.row), 2);
 

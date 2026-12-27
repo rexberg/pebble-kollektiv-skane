@@ -27,13 +27,15 @@ export default function detailsScreen(app, stopIdx, d) {
 				["Expected", d.rt ? clock(d.pred) : "-"],
 				["Delay", d.rt ? (delayText(d.delay) || "0 min") : "unknown"],
 				["Platform", d.platform || "-"],
-				["Live data", d.rt ? "Yes" : "No"],
+				d.num ? ["Train", d.num] : null,
 				["Vehicle", "Not available yet"]
 			];
 			let y = 32;
 			render.drawText(fit(render, status, fonts.row, W - 12), fonts.row, sc, 6, y);
 			y += 22;
-			for (const [label, value] of rows) {
+			for (const row of rows) {
+				if (!row) continue;
+				const [label, value] = row;
 				render.drawText(label, fonts.small, colors.muted, 6, y + 3);
 				render.drawText(fit(render, String(value), fonts.row, W - 80), fonts.row, colors.fg, 76, y);
 				y += 21;

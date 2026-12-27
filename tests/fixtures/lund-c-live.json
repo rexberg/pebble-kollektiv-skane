@@ -1,0 +1,165 @@
+{
+ "timestamp": "2026-12-27T10:14:15",
+ "query": {
+  "queryTime": "2026-12-27T10:14:00",
+  "query": "740000120"
+ },
+ "stops": [
+  {
+   "id": "120",
+   "name": "Lund Centralstation",
+   "lat": 55.706384,
+   "lon": 13.187015,
+   "transport_modes": [
+    "TAXI",
+    "TRAIN",
+    "TRAM",
+    "BUS"
+   ],
+   "alerts": []
+  }
+ ],
+ "departures": [
+  {
+   "scheduled": "2026-12-27T10:20:00",
+   "realtime": "2026-12-27T10:20:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Lund C - ESS (spårvagn)",
+    "designation": "1",
+    "transport_mode_code": 900,
+    "transport_mode": "TRAM",
+    "direction": "ESS via Universitetssjukhuset",
+    "origin": {
+     "id": "120",
+     "name": "Lund Centralstation"
+    },
+    "destination": {
+     "id": "28846",
+     "name": "Lund ESS"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000399738233",
+    "start_date": "2026-12-27",
+    "technical_number": 529
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Keolis Sverige AB"
+   },
+   "stop": {
+    "id": "120",
+    "name": "Lund Centralstation",
+    "lat": 55.706384,
+    "lon": 13.187015
+   },
+   "scheduled_platform": {
+    "id": "9022050000120001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050000120001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T10:40:00",
+   "realtime": "2026-12-27T10:40:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Lund C - ESS (spårvagn)",
+    "designation": "1",
+    "transport_mode_code": 900,
+    "transport_mode": "TRAM",
+    "direction": "ESS via Universitetssjukhuset",
+    "origin": {
+     "id": "120",
+     "name": "Lund Centralstation"
+    },
+    "destination": {
+     "id": "28846",
+     "name": "Lund ESS"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000399738250",
+    "start_date": "2026-12-27",
+    "technical_number": 531
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Keolis Sverige AB"
+   },
+   "stop": {
+    "id": "120",
+    "name": "Lund Centralstation",
+    "lat": 55.706384,
+    "lon": 13.187015
+   },
+   "scheduled_platform": {
+    "id": "9022050000120001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050000120001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:00:00",
+   "realtime": "2026-12-27T11:00:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Lund C - ESS (bussersättning)",
+    "designation": "1",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Ersättningsbuss för spårvagn",
+    "origin": {
+     "id": "120",
+     "name": "Lund Centralstation"
+    },
+    "destination": {
+     "id": "28846",
+     "name": "Lund ESS"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000384577552",
+    "start_date": "2026-12-27",
+    "technical_number": 803
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Keolis Sverige AB"
+   },
+   "stop": {
+    "id": "120",
+    "name": "Lund Centralstation",
+    "lat": 55.706384,
+    "lon": 13.187015
+   },
+   "scheduled_platform": {
+    "id": "9022050000120009",
+    "designation": "K"
+   },
+   "realtime_platform": {
+    "id": "9022050000120009",
+    "designation": "K"
+   },
+   "alerts": [],
+   "is_realtime": false
+  }
+ ]
+}

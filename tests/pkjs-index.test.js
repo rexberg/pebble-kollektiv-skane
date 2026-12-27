@@ -61,7 +61,7 @@ test('settings page flow: search, save key + stop, live board', async () => {
   const res = await h.config({ op: 'search', q: 'Malmö' });
   assert.equal(res.results[0].areaId, '740000003');
   const lines = await h.config({ op: 'lines', areaId: '740000003' });
-  assert.ok(lines.lines.some((l) => l.key === '8|Lindängen'));
+  assert.ok(lines.lines.some((l) => l.key === 'B8|Lindängen'));
   assert.deepEqual(lines.platforms, ['1b', 'A', 'C']);
 
   h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });

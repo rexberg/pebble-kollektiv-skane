@@ -45,12 +45,12 @@ test('line filter', () => {
 });
 
 test('direction filter distinguishes same line', () => {
-  const r = select(deps, { lines: ['8'], directions: ['8|Hyllie'] }, { now: NOW, limit: 10 });
+  const r = select(deps, { lines: ['B8'], directions: ['B8|Hyllie'] }, { now: NOW, limit: 10 });
   assert.deepEqual(r.map((d) => d.tripId), ['1006']);
 });
 
 test('direction filter leaves lines without picked directions alone', () => {
-  const r = select(deps, { lines: ['8', '6'], directions: ['8|Hyllie'] }, { now: NOW, limit: 10 });
+  const r = select(deps, { lines: ['B8', 'B6'], directions: ['B8|Hyllie'] }, { now: NOW, limit: 10 });
   assert.deepEqual(r.map((d) => d.tripId), ['1001', '1006']);
 });
 
@@ -72,5 +72,45 @@ test('drops departed', () => {
 
 test('servedLines unique and sorted', () => {
   const s = servedLines(deps);
-  assert.deepEqual(s.map((x) => x.key), ['1|Gustav Adolfs torg', '3|Ringlinjen', '6|Hyllie', '8|Hyllie', '8|Lindängen', 'Pågatåg|Helsingborg C']);
+  assert.deepEqual(s.map((x) => x.key), ['B1|Gustav Adolfs torg', 'B3|Ringlinjen', 'B6|Hyllie', 'B8|Hyllie', 'B8|Lindängen', 'TPåg|Helsingborg C']);
+});
+
+// ---- recorded live responses (Trafiklab Realtime API, 2026-12-27) ----
+const malmo = normalize(require('./fixtures/malmo-c-live.json'));
+const lund = normalize(require('./fixtures/lund-c-live.json'));
+const LIVE_NOW = stockholmToEpoch('2026-12-27T10:13:00');
+
+test('live: trips terminating at the stop are dropped', () => {
+  const raw = require('./fixtures/malmo-c-live.json').departures;
+  const arriving = raw.filter((d) => d.route.destination && d.stop && d.route.destination.id === d.stop.id);
+  assert.ok(arriving.length > 0, 'fixture contains an arriving trip');
+  assert.equal(malmo.length, raw.length - arriving.length);
+});
+
+test('live: SkåneExpressen does not collide with city line of same number', () => {
+  const city = select(malmo, { lines: ['B8'] }, { now: LIVE_NOW, limit: 20 });
+  const se = select(malmo, { lines: ['BSE8'] }, { now: LIVE_NOW, limit: 20 });
+  assert.ok(city.length >= 2 && city.every((d) => d.line === '8'));
+  assert.deepEqual(se.map((d) => [d.line, d.dest]), [['SE8', 'Sjöbo']]);
+  assert.ok(!malmo.some((d) => /SkåneExpressen/.test(d.dest)), 'prefix stripped from destination');
+});
+
+test('live: trains get readable labels and keep the train number', () => {
+  const trains = malmo.filter((d) => d.mode === 'T');
+  assert.deepEqual([...new Set(trains.map((d) => d.line))].sort(), ['SJ', 'Vy', 'Påg', 'Øtåg'].sort());
+  assert.ok(trains.every((d) => /^\d+$/.test(d.num)));
+  assert.equal(select(malmo, { lines: ['Påg'] }, { now: LIVE_NOW, limit: 20 }).length, 2, 'hand-typed label matches');
+});
+
+test('live: tram and bus with the same number are separate lines', () => {
+  const ids = [...new Set(lund.map((d) => d.lineId))].sort();
+  assert.deepEqual(ids, ['B1', 'S1']);
+  assert.ok(select(lund, { lines: ['S1'] }, { now: LIVE_NOW - 3600, limit: 20 }).every((d) => d.mode === 'S'));
+});
+
+test('live: realtime delay and platforms parsed', () => {
+  const late = malmo.find((d) => d.delay >= 60);
+  assert.ok(late && late.rt && late.pred - late.sched === late.delay);
+  assert.ok(malmo.some((d) => d.platform === '1b'));
+  assert.ok(malmo.some((d) => d.mode === 'T' && d.platform === ''), 'trains may lack platform');
 });

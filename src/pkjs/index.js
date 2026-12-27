@@ -66,15 +66,15 @@ function demoBoard(idx) {
   var t = nowSec();
   var m = function (min) { return t + Math.round(min * 60); };
   var rows = idx === 0 ? [
-    { line: '6', dest: 'Hyllie', sched: m(2), pred: m(2), delay: 0, platform: 'A', rt: true, mode: 'B' },
-    { line: '8', dest: 'Lindängen', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B' },
-    { line: '3', dest: 'Ringlinjen', sched: m(9), pred: m(9), delay: 0, platform: 'D', rt: true, cancelled: true, mode: 'B' },
-    { line: '1', dest: 'Gustav Adolfs torg', sched: m(16), pred: m(16), delay: 0, platform: '', rt: false, mode: 'B' },
-    { line: 'Pågatåg', dest: 'Helsingborg C', sched: m(21), pred: m(22.5), delay: 90, platform: '1b', rt: true, mode: 'T' },
-    { line: '8', dest: 'Hyllie', sched: m(75), pred: m(75), delay: 0, platform: 'C', rt: true, mode: 'B' }
+    { line: '5', dest: 'Västra hamnen', sched: m(2), pred: m(2), delay: 0, platform: 'D', rt: true, mode: 'B' },
+    { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B' },
+    { line: 'SE8', dest: 'Sjöbo', sched: m(9), pred: m(9), delay: 0, platform: 'H', rt: true, cancelled: true, mode: 'B' },
+    { line: 'Påg', dest: 'Helsingborgs central', sched: m(12), pred: m(12), delay: 0, platform: '', rt: false, mode: 'T', num: '1510' },
+    { line: 'Øtåg', dest: 'Østerport', sched: m(21), pred: m(22.5), delay: 90, platform: '1b', rt: true, mode: 'T', num: '804' },
+    { line: '2', dest: 'Kastanjegården via Gustav Adolfs torg', sched: m(75), pred: m(75), delay: 0, platform: 'C', rt: true, mode: 'B' }
   ] : [
     { line: '5', dest: 'Stenkällan', sched: m(1), pred: m(1), delay: 0, platform: 'B', rt: true, mode: 'B' },
-    { line: 'Öresundståg', dest: 'Köpenhamn H', sched: m(6), pred: m(11), delay: 300, platform: '2', rt: true, mode: 'T' }
+    { line: 'Øtåg', dest: 'Karlskrona', sched: m(6), pred: m(11), delay: 300, platform: '2', rt: true, mode: 'T', num: '802' }
   ];
   return { stopIdx: idx, stopName: demoStops()[idx] ? demoStops()[idx].name : '?', fetchedAt: t, status: 0, rows: rows };
 }

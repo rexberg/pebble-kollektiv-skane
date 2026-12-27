@@ -1,0 +1,826 @@
+{
+ "timestamp": "2026-12-27T10:13:00",
+ "query": {
+  "queryTime": "2026-12-27T10:13:00",
+  "query": "740000003"
+ },
+ "stops": [
+  {
+   "id": "3",
+   "name": "Malmö Centralstation",
+   "lat": 55.608777,
+   "lon": 13.000216,
+   "transport_modes": [
+    "BUS",
+    "TRAIN"
+   ],
+   "alerts": []
+  }
+ ],
+ "departures": [
+  {
+   "scheduled": "2026-12-27T10:13:00",
+   "realtime": "2026-12-27T10:12:33",
+   "delay": -27,
+   "canceled": false,
+   "route": {
+    "name": "Lindängen-Södervärn-Malmö C-Västra hamnen",
+    "designation": "8",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Västra hamnen via Kockum Fritid",
+    "origin": {
+     "id": "27011",
+     "name": "Malmö Lindängen"
+    },
+    "destination": {
+     "id": "26794",
+     "name": "Malmö Fullriggaren"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100402235166",
+    "start_date": "2026-12-27",
+    "technical_number": 577
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003005",
+    "designation": "E"
+   },
+   "realtime_platform": {
+    "id": "9022050000003005",
+    "designation": "E"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:15:00",
+   "realtime": "2026-12-27T10:15:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Västra hamnen-Malmö C-Stenkällan",
+    "designation": "5",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Västra hamnen",
+    "origin": {
+     "id": "27118",
+     "name": "Malmö Stenkällan"
+    },
+    "destination": {
+     "id": "26794",
+     "name": "Malmö Fullriggaren"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100402191828",
+    "start_date": "2026-12-27",
+    "technical_number": 630
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003004",
+    "designation": "D"
+   },
+   "realtime_platform": {
+    "id": "9022050000003004",
+    "designation": "D"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:16:00",
+   "realtime": "2026-12-27T10:16:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Pågatåg",
+    "designation": "1462",
+    "transport_mode_code": 106,
+    "transport_mode": "TRAIN",
+    "direction": "Kävlinge",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "945",
+     "name": "Kävlinge station"
+    }
+   },
+   "trip": {
+    "trip_id": "400000000000004693",
+    "start_date": "2026-12-27",
+    "technical_number": 1462
+   },
+   "agency": {
+    "id": "500000000000000186",
+    "name": "186",
+    "operator": "Pågatåg"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T10:16:00",
+   "realtime": "2026-12-27T10:16:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Pågatåg",
+    "designation": "1411",
+    "transport_mode_code": 106,
+    "transport_mode": "TRAIN",
+    "direction": "Malmö central",
+    "origin": {
+     "id": "945",
+     "name": "Kävlinge station"
+    },
+    "destination": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "400000000000004426",
+    "start_date": "2026-12-27",
+    "technical_number": 1411
+   },
+   "agency": {
+    "id": "500000000000000186",
+    "name": "186",
+    "operator": "Pågatåg"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T10:17:00",
+   "realtime": "2026-12-27T10:17:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Kristianstad - Malmö",
+    "designation": "1",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "SkåneExpressen Kristianstad",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "200",
+     "name": "Kristianstad Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100402438704",
+    "start_date": "2026-12-27",
+    "technical_number": 709
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003007",
+    "designation": "G"
+   },
+   "realtime_platform": {
+    "id": "9022050000003007",
+    "designation": "G"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:18:00",
+   "realtime": "2026-12-27T10:18:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Västra hamnen-Malmö C-Stenkällan",
+    "designation": "5",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Stenkällan via Rosengård",
+    "origin": {
+     "id": "26794",
+     "name": "Malmö Fullriggaren"
+    },
+    "destination": {
+     "id": "27118",
+     "name": "Malmö Stenkällan"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100402184450",
+    "start_date": "2026-12-27",
+    "technical_number": 631
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003001",
+    "designation": "A"
+   },
+   "realtime_platform": {
+    "id": "9022050000003001",
+    "designation": "A"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:20:00",
+   "realtime": "2026-12-27T10:20:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Lindängen-Södervärn-Malmö C-Västra hamnen",
+    "designation": "8",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Lindängen via Gustav Adolfs torg",
+    "origin": {
+     "id": "26794",
+     "name": "Malmö Fullriggaren"
+    },
+    "destination": {
+     "id": "27011",
+     "name": "Malmö Lindängen"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100402243090",
+    "start_date": "2026-12-27",
+    "technical_number": 580
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "realtime_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:20:00",
+   "realtime": "2026-12-27T10:20:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Ø Göteborg-Halmstad-Helsingborg-Malmö-Købe",
+    "designation": "804",
+    "transport_mode_code": 100,
+    "transport_mode": "TRAIN",
+    "direction": "Østerport",
+    "origin": {
+     "id": "44",
+     "name": "Helsingborg Centralstation"
+    },
+    "destination": {
+     "id": "25317",
+     "name": "København Østerport"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000400990237",
+    "start_date": "2026-12-27",
+    "technical_number": 1051
+   },
+   "agency": {
+    "id": "500000000000000110",
+    "name": "110",
+    "operator": "VR Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003016",
+    "designation": "1b"
+   },
+   "realtime_platform": {
+    "id": "9022050000003016",
+    "designation": "1b"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:21:00",
+   "realtime": "2026-12-27T10:21:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Pågatåg",
+    "designation": "1510",
+    "transport_mode_code": 106,
+    "transport_mode": "TRAIN",
+    "direction": "Helsingborgs central",
+    "origin": {
+     "id": "1586",
+     "name": "Malmö Hyllie"
+    },
+    "destination": {
+     "id": "44",
+     "name": "Helsingborg Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "400000000000004978",
+    "start_date": "2026-12-27",
+    "technical_number": 1510
+   },
+   "agency": {
+    "id": "500000000000000186",
+    "name": "186",
+    "operator": "Pågatåg"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T10:26:00",
+   "realtime": "2026-12-27T10:30:47",
+   "delay": 287,
+   "canceled": false,
+   "route": {
+    "name": "Annetorp-Malmö C-Värnhem-Segemölla",
+    "designation": "4",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Segemölla",
+    "origin": {
+     "id": "28891",
+     "name": "Malmö Annetorp"
+    },
+    "destination": {
+     "id": "72119",
+     "name": "Malmö Segevångsbadet"
+    }
+   },
+   "trip": {
+    "trip_id": "121120100404900393",
+    "start_date": "2026-12-27",
+    "technical_number": 529
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "realtime_platform": {
+    "id": "9022050000003003",
+    "designation": "C"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:27:00",
+   "realtime": "2026-12-27T10:27:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Malmö - Veberöd - Sjöbo",
+    "designation": "8",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "SkåneExpressen Sjöbo",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "949",
+     "name": "Sjöbo Busstation"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000402329734",
+    "start_date": "2026-12-27",
+    "technical_number": 83
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Bergkvarabuss AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003008",
+    "designation": "H"
+   },
+   "realtime_platform": {
+    "id": "9022050000003008",
+    "designation": "H"
+   },
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T10:27:00",
+   "realtime": "2026-12-27T10:29:24",
+   "delay": 144,
+   "canceled": false,
+   "route": {
+    "name": "Ø Karlskrona - Kristianstad - Malmö - København",
+    "designation": "802",
+    "transport_mode_code": 100,
+    "transport_mode": "TRAIN",
+    "direction": "Karlskrona",
+    "origin": {
+     "id": "25317",
+     "name": "København Østerport"
+    },
+    "destination": {
+     "id": "230",
+     "name": "Karlskrona Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000400984043",
+    "start_date": "2026-12-27",
+    "technical_number": 1044
+   },
+   "agency": {
+    "id": "500000000000000110",
+    "name": "110",
+    "operator": "VR Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003018",
+    "designation": "3a"
+   },
+   "realtime_platform": {
+    "id": "9022050000003018",
+    "designation": "3a"
+   },
+   "alerts": [],
+   "is_realtime": true
+  },
+  {
+   "scheduled": "2026-12-27T10:46:00",
+   "realtime": "2026-12-27T10:46:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Pågatåg",
+    "designation": "1463",
+    "transport_mode_code": 106,
+    "transport_mode": "TRAIN",
+    "direction": "Malmö central",
+    "origin": {
+     "id": "945",
+     "name": "Kävlinge station"
+    },
+    "destination": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "400000000000004698",
+    "start_date": "2026-12-27",
+    "technical_number": 1463
+   },
+   "agency": {
+    "id": "500000000000000186",
+    "name": "186",
+    "operator": "Pågatåg"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:00:00",
+   "realtime": "2026-12-27T11:00:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Kristianstad - Malmö",
+    "designation": "1",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "SkåneExpressen Kristianstad",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "200",
+     "name": "Kristianstad Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "121120000402439432",
+    "start_date": "2026-12-27",
+    "technical_number": 803
+   },
+   "agency": {
+    "id": "505000000000000012",
+    "name": "Skånetrafiken",
+    "operator": "Nobina Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003007",
+    "designation": "G"
+   },
+   "realtime_platform": {
+    "id": "9022050000003007",
+    "designation": "G"
+   },
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:00:00",
+   "realtime": "2026-12-27T11:00:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": null,
+    "designation": "613",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Oslo",
+    "origin": {
+     "id": "72624",
+     "name": "Köpenhamn Dybbölsbro busterm"
+    },
+    "destination": {
+     "id": "34878",
+     "name": "Oslo bussterminal"
+    }
+   },
+   "trip": {
+    "trip_id": "600613000517000001",
+    "start_date": "2026-12-27",
+    "technical_number": 517
+   },
+   "agency": {
+    "id": "505000000000000166",
+    "name": "FlixBus Sverige AB",
+    "operator": "FlixBus Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:04:00",
+   "realtime": "2026-12-27T11:04:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": "Oslo-Kornsjø-Gøteborg",
+    "designation": "920",
+    "transport_mode_code": 101,
+    "transport_mode": "TRAIN",
+    "direction": "Oslo S",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "72581",
+     "name": "Oslo S"
+    }
+   },
+   "trip": {
+    "trip_id": "790920006085000001",
+    "start_date": "2026-12-27",
+    "technical_number": 6085
+   },
+   "agency": {
+    "id": "505000000000000101",
+    "name": "Vy Tåg AB",
+    "operator": "Vygruppen AS"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": {
+    "id": "9022050000003040",
+    "designation": "9"
+   },
+   "realtime_platform": {
+    "id": "9022050000003040",
+    "designation": "9"
+   },
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:07:00",
+   "realtime": "2026-12-27T11:07:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": null,
+    "designation": "534",
+    "transport_mode_code": 101,
+    "transport_mode": "TRAIN",
+    "direction": "Stockholm Central",
+    "origin": {
+     "id": "3",
+     "name": "Malmö Centralstation"
+    },
+    "destination": {
+     "id": "1",
+     "name": "Stockholm Centralstation"
+    }
+   },
+   "trip": {
+    "trip_id": "740534046280000001",
+    "start_date": "2026-12-27",
+    "technical_number": 46280
+   },
+   "agency": {
+    "id": "505000000000000100",
+    "name": "SJ AB",
+    "operator": "SJ AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": false
+  },
+  {
+   "scheduled": "2026-12-27T11:10:00",
+   "realtime": "2026-12-27T11:10:00",
+   "delay": 0,
+   "canceled": false,
+   "route": {
+    "name": null,
+    "designation": "613",
+    "transport_mode_code": 700,
+    "transport_mode": "BUS",
+    "direction": "Copenhagen",
+    "origin": {
+     "id": "38983",
+     "name": "Nils Ericson Terminalen"
+    },
+    "destination": {
+     "id": "72624",
+     "name": "Köpenhamn Dybbölsbro busterm"
+    }
+   },
+   "trip": {
+    "trip_id": "600613000469000001",
+    "start_date": "2026-12-27",
+    "technical_number": 469
+   },
+   "agency": {
+    "id": "505000000000000166",
+    "name": "FlixBus Sverige AB",
+    "operator": "FlixBus Sverige AB"
+   },
+   "stop": {
+    "id": "3",
+    "name": "Malmö Centralstation",
+    "lat": 55.608777,
+    "lon": 13.000216
+   },
+   "scheduled_platform": null,
+   "realtime_platform": null,
+   "alerts": [],
+   "is_realtime": true
+  }
+ ]
+}

@@ -15,6 +15,15 @@ Free Bronze keys allow 25 calls/min and 100k calls/month. The app refreshes only
 
 GTFS-RT `VehiclePositions` (GTFS Regional) is reserved for the planned vehicle tracking feature.
 
+### What the live data looks like (checked 2026-12-27)
+- **Stop search:** handles å/ä/ö. Search results are stop groups (`area_type` `RIKSHALLPLATS`), and departures report a short stop ID (`"3"` for Malmö C).
+- **Platforms:** letters for buses (A–L), `1b`/`3a` for trains. Pågatåg departures often have no platform.
+- **Line numbers:** `route.designation` is the line number for buses and trams but the **train number** for trains. The app labels trains `Påg`, `Øtåg`, `SJ` or `Vy`, and shows the train number in details.
+- **SkåneExpressen:** these buses reuse city line numbers (city bus 8 vs SkåneExpressen 8) and are recognised by a `SkåneExpressen` prefix in `route.direction`. The app labels them `SE8` and filters lines by an ID made of mode + label (`B8`, `BSE8`, `S1` for tram, `TPåg`).
+- **Arrivals:** trips ending at the queried stop are included in the response. The app drops them (`destination.id === stop.id`).
+- **Live data coverage:** live predictions exist for roughly 20–40 % of departures at a time, mostly city buses. The rest show as `~ scheduled`.
+- **Trip IDs:** these are 18-digit Samtrafiken IDs (e.g. `121120100402235166`, trains `400000000000004693`). Matching them to GTFS-RT `VehiclePositions` is still to be checked in Phase 6, which needs a GTFS Regional key.
+
 ## Getting an API key
 1. Create an account at <https://www.trafiklab.se/> and a project.
 2. Add the **Trafiklab Realtime APIs** to the project and copy its key.

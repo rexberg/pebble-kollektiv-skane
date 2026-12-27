@@ -134,7 +134,7 @@
     if (!stops.length) box.appendChild(el('div', { 'class': 'card muted', text: 'No stops yet. Search below to add one.' }));
     stops.forEach(function (stop, i) {
       var linesBox = el('div', { 'class': 'lines', hidden: '' });
-      var summary = stop.lines === 'all' ? 'All lines' : 'Lines: ' + stop.lines.join(', ');
+      var summary = stop.lines === 'all' ? 'All lines' : stop.lines.length + (stop.lines.length === 1 ? ' line' : ' lines') + ' selected';
       if (stop.directions !== 'all') summary += ' (' + stop.directions.length + ' directions)';
       if (stop.platform) summary += ' · platform ' + stop.platform;
       var card = el('div', { 'class': 'card' }, [
@@ -181,18 +181,19 @@
     var all = stop.lines === 'all';
     var dirs = stop.directions === 'all' ? [] : stop.directions.slice();
     var lineSet = all ? [] : stop.lines.slice();
-    var servedLines = served.map(function (l) { return l.line; });
-    var manual = lineSet.filter(function (l) { return servedLines.indexOf(l) < 0; });
+    // Picker entries are stored as line IDs (mode + label, e.g. 'B8', 'BSE8', 'TPåg'); hand-typed entries as plain labels.
+    var servedIds = served.map(function (l) { return l.id; });
+    var manual = lineSet.filter(function (l) { return servedIds.indexOf(l) < 0; });
 
     var allBox = el('input', { type: 'checkbox', checked: all });
     var grid = el('div', { 'class': 'grid' });
     var checks = served.map(function (l) {
-      var checked = !all && (dirs.indexOf(l.key) >= 0 || (lineSet.indexOf(l.line) >= 0 && !dirs.some(function (k) { return k.indexOf(l.line + '|') === 0; })));
+      var checked = !all && (dirs.indexOf(l.key) >= 0 || (lineSet.indexOf(l.id) >= 0 && !dirs.some(function (k) { return k.indexOf(l.id + '|') === 0; })));
       var cb = el('input', { type: 'checkbox', checked: checked, value: l.key });
-      grid.appendChild(el('label', { 'class': 'check' }, [cb, el('span', { text: l.line + ' → ' + l.dest })]));
+      grid.appendChild(el('label', { 'class': 'check' }, [cb, el('span', { text: (l.mode === 'S' ? 'Tram ' : '') + l.line + ' → ' + l.dest })]));
       return { cb: cb, l: l };
     });
-    var manualIn = el('input', { type: 'text', value: manual.join(', '), placeholder: 'e.g. 5, 170' });
+    var manualIn = el('input', { type: 'text', value: manual.join(', '), placeholder: 'e.g. 5, SE8, Påg' });
     var platSel = el('select', {}, [el('option', { value: '', text: 'Any platform' })].concat(
       platforms.concat(stop.platform && platforms.indexOf(stop.platform) < 0 ? [stop.platform] : []).map(function (p) {
         return el('option', { value: p, text: 'Platform ' + p });
@@ -206,12 +207,12 @@
       var picked = checks.filter(function (c) { return c.cb.checked; }).map(function (c) { return c.l; });
       var extra = manualIn.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
       var lines = [];
-      picked.forEach(function (l) { if (lines.indexOf(l.line) < 0) lines.push(l.line); });
+      picked.forEach(function (l) { if (lines.indexOf(l.id) < 0) lines.push(l.id); });
       extra.forEach(function (l) { if (lines.indexOf(l) < 0) lines.push(l); });
       // Only keep direction filters for lines where not every served direction is ticked.
       var keys = [];
       lines.forEach(function (line) {
-        var forLine = checks.filter(function (c) { return c.l.line === line; });
+        var forLine = checks.filter(function (c) { return c.l.id === line; });
         var on = forLine.filter(function (c) { return c.cb.checked; });
         if (on.length && on.length < forLine.length) on.forEach(function (c) { keys.push(c.l.key); });
       });

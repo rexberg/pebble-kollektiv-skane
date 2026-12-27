@@ -34,7 +34,7 @@
     },
     {
       "scheduled": "2026-12-27T10:12:00", "realtime": "2026-12-27T10:13:30", "delay": 90, "canceled": false, "is_realtime": true,
-      "route": { "designation": "Pågatåg", "transport_mode": "TRAIN", "direction": "Helsingborg C" },
+      "route": { "name": "Pågatåg", "designation": "1074", "transport_mode": "TRAIN", "direction": "Helsingborg C" },
       "trip": { "trip_id": "1005" },
       "scheduled_platform": { "designation": "1b" }, "realtime_platform": null
     },
