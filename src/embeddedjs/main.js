@@ -41,8 +41,13 @@ function applyStops(data, fromCache) {
 const link = new Link({
 	onMessage(type, data) {
 		if (type === TYPE.STOPS) {
+			const before = top();
 			applyStops(data, false);
 			cache.saveStops(data);
+			// The phone sends its stops when its JS starts: a request written before then was lost,
+			// so let the open screen ask again (the list's previews, the board). An auto-opened board
+			// has just asked.
+			if (top() === before) top()?.onReconnect?.();
 		}
 		else if (type === TYPE.BOARD) {
 			const b = decodeBoard(data);
