@@ -1,4 +1,4 @@
-// Skånetrafiken Live - watch app entry point. Renders only; the phone does all data work.
+// Kollektiv Skåne - watch app entry point. Renders only; the phone does all data work.
 import PebbleButton from "pebble/button";
 import Link from "./lib/messaging";
 import * as cache from "./lib/cache";

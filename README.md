@@ -1,6 +1,6 @@
-# Skånetrafiken Live: Pebble Time 2
+# Kollektiv Skåne: Pebble Time 2
 
-A personal Pebble Time 2 (Emery) watchapp showing live Skånetrafiken departures, built with Pebble **Alloy** (Moddable JS).
+A personal Pebble Time 2 (Emery) watchapp showing live Skånetrafiken departures (not affiliated with Skånetrafiken), built with Pebble **Alloy** (Moddable JS).
 
 - **Watch** (`src/embeddedjs/`) renders the stop list, departure board and departure details with Poco. Countdowns tick locally, and the last board per stop is cached for offline display.
 - **Phone** (`src/pkjs/`) owns the settings, calls the Trafiklab Realtime API, filters and sorts, and sends compact boards to the watch.

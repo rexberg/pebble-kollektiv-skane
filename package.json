@@ -1,5 +1,5 @@
 {
-  "name": "skanetrafiken-live",
+  "name": "kollektiv-skane",
   "author": "Markus Rexhepi-Lindberg",
   "version": "1.0.0",
   "keywords": [
@@ -8,7 +8,7 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Skånetrafiken",
+    "displayName": "Kollektiv Skåne",
     "uuid": "eecd5ed1-7f85-400a-890f-5fdc3fe58813",
     "projectType": "moddable",
     "sdkVersion": "3",
