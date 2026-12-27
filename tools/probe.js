@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 // Phase 1 prototype: print upcoming departures for a stop using the Trafiklab Realtime API.
-// Usage: TRAFIKLAB_KEY=... node tools/probe.js "Malmö C" [--id 740000003] [--lines 3,8] [--save]
+// Usage: node tools/probe.js "Malmö C" [--id 740000003] [--lines 3,8] [--save]
 // --save writes the raw response to tests/fixtures/<areaId>-<time>.json (key never written).
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('../src/pkjs/trafiklab');
 const { normalize, select } = require('../src/pkjs/departures');
 
-const key = process.env.TRAFIKLAB_KEY;
-if (!key) { console.error('Set TRAFIKLAB_KEY (Trafiklab Realtime API key).'); process.exit(2); }
+// Key from the environment, or from a gitignored .env file in the project root (TRAFIKLAB_KEY=...).
+function keyFromDotenv() {
+  try {
+    const m = /^\s*TRAFIKLAB_KEY\s*=\s*['"]?([^'"\s]+)/m.exec(fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8'));
+    return m ? m[1] : '';
+  } catch { return ''; }
+}
+const key = process.env.TRAFIKLAB_KEY || keyFromDotenv();
+if (!key) { console.error('Set TRAFIKLAB_KEY in the environment or in .env (Trafiklab Realtime API key).'); process.exit(2); }
 
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : null; };

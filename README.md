@@ -36,8 +36,9 @@ Without an API key the app shows clearly labelled **demo data**, so the UI can b
 
 API prototype (Phase 1):
 ```sh
-TRAFIKLAB_KEY=... node tools/probe.js "Malmö C"          # search + next departures
-TRAFIKLAB_KEY=... node tools/probe.js --id 740000003 --lines 3,8 --save
+echo 'TRAFIKLAB_KEY=your-key' > .env               # gitignored; or export TRAFIKLAB_KEY
+node tools/probe.js "Malmö C"                       # search + next departures
+node tools/probe.js --id 740000003 --lines 3,8 --save
 ```
 `--save` writes the raw response to `tests/fixtures/*.raw.json`. These files are gitignored; review them, then rename to keep them as fixtures.
 
