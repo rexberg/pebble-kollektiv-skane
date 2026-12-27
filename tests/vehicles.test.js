@@ -29,8 +29,8 @@ test('vehicle between stops 2 and 3, my stop 7: 5 stops away, distance positive'
   assert.equal(t.stopsAway, 5);	// stops 3,4,5,6,7
   assert.equal(t.passed, false);
   assert.ok(t.meters > 300 && t.meters < 5000, `meters ${t.meters}`);
-  assert.equal(t.nextName, stops[3].name);
-  assert.equal(t.myName, stops[7].name);
+  assert.equal(t.nextName, 'Kockum Fritid');
+  assert.equal(t.myName, 'Djäknegatan', 'city prefix of my own city dropped');
   // near zoom: stops 1..8
   assert.equal(t.points.length, 8);
   assert.equal(t.points.filter((p) => p.flags & V.FLAG.MINE).length, 1);
@@ -61,13 +61,15 @@ test('vehicle message round trip with watch decoder, under 2 KB', async () => {
   const W = await import('../src/embeddedjs/lib/protocol.js');
   const t = V.track(stops, 7, { ...mid(stops[2], stops[3], 0.5), bearing: 181.4, ts: 1 }, 1, BOX);
   const data = P.encodeVehicle({ tripId: '121120100402243152', status: 0, posTs: 1798365895, fetchedAt: 1798365897, zoom: 1, t });
-  assert.ok(Buffer.byteLength(data) < 1024, `${Buffer.byteLength(data)} bytes`);
+  assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET, `${Buffer.byteLength(data)} bytes`);
   const d = W.decodeVehicle(data);
   assert.equal(d.tripId, '121120100402243152');
   assert.equal(d.bearing, 181);
   assert.equal(d.stopsAway, 5);
-  assert.equal(d.myName, stops[7].name);
+  assert.equal(d.myName, 'Djäknegatan');
   assert.equal(d.points.length, 23);
+  assert.deepEqual(d.points.slice(0, 2).map((q) => [q.k, q.name]), [[0, 'Fullriggaren'], [1, 'Scaniabadet']]);
+  assert.ok(d.points.every((q) => q.name), 'all 23 names fit');
   const e = W.decodeVehicle(P.encodeVehicle({ tripId: 'x', status: STATUS.NO_VEHICLE }));
   assert.equal(e.status, STATUS.NO_VEHICLE);
   assert.equal(e.points.length, 0);
@@ -113,4 +115,26 @@ test('departure time disambiguates big stations: at stand vs passed vs previous 
   const w = V.track(stops, 6, far, 0, BOX, { departsIn: 600 });
   assert.equal(w.waiting, true, 'far past the stop 10 min before departure: previous trip');
   assert.equal(w.passed, false);
+});
+
+test('shortName drops own city only when enough is left', () => {
+  assert.equal(V.shortName('Malmö Triangeln', 'Malmö'), 'Triangeln');
+  assert.equal(V.shortName('Lund C', 'Lund'), 'Lund C');
+  assert.equal(V.shortName('Lund Råby trafikplats', 'Malmö'), 'Lund Råby trafikplats');
+  assert.equal(V.shortName('Malmö Universitetssjukhuset Entré', 'Lund').length, 22);
+});
+
+test('long routes: names dropped furthest from my stop first, message within budget', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  // 60-stop synthetic route with long multi-byte names, my stop in the middle.
+  const long = Array.from({ length: 60 }, (_, i) => ({ name: `Ängelholm Hållplats Östra ${i}`, lat: 55.6 + i * 0.003, lon: 13 + (i % 2) * 0.002 }));
+  const t = V.track(long, 30, { lat: 55.6 + 25.5 * 0.003, lon: 13.001, ts: 1 }, 1, BOX);
+  const data = P.encodeVehicle({ tripId: 'long', status: 0, zoom: 1, t });
+  assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET, `${Buffer.byteLength(data)} bytes`);
+  const d = W.decodeVehicle(data);
+  assert.equal(d.points.length, 60);
+  const named = d.points.filter((q) => q.name).map((q) => q.k);
+  assert.ok(named.length > 15 && named.length < 60, `${named.length} named`);
+  assert.ok(named.includes(30) && named.includes(29) && named.includes(31), 'stops near mine keep names');
+  assert.ok(!named.includes(0) && !named.includes(59), 'far ends dropped first');
 });

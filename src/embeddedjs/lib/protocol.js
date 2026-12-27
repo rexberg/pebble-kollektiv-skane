@@ -48,7 +48,7 @@ export function decodeVehicle(data) {
 		passed: st === 1, atStop: st === 2, waiting: st === 3, nextName: h[11] || "", myName: h[12] || "",
 		points: recs.slice(1).filter(Boolean).map(r => {
 			const f = r.split(FS);
-			return { x: Number(f[0]), y: Number(f[1]), flags: Number(f[2]) };
+			return { x: Number(f[0]), y: Number(f[1]), flags: Number(f[2]), k: Number(f[3] ?? 0), name: f[4] || "" };
 		})
 	};
 }

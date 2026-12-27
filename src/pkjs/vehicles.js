@@ -127,6 +127,14 @@ function locate(pts, v) {
 
 var FLAG = { PASSED: 1, MINE: 2, END: 4 };
 
+// Drop the city prefix when it's the user's own city ("Malmö Triangeln" -> "Triangeln"), but not
+// when little is left ("Lund C" stays). Capped so a 60-stop route still fits one AppMessage.
+function shortName(name, city) {
+  name = String(name || '');
+  if (city && name.indexOf(city + ' ') === 0 && name.length - city.length - 1 >= 4) name = name.slice(city.length + 1);
+  return name.length > 22 ? name.slice(0, 21) + '.' : name;
+}
+
 // stops: tripStops(); myIdx: index of user's stop; veh: {lat, lon, bearing, ts}
 // zoom: 0 = near (vehicle + my stop + 1 stop margin), 1 = whole route
 // box: {w, h, pad} in watch pixels. opts.departsIn: seconds until the predicted departure from
@@ -180,9 +188,11 @@ function track(stops, myIdx, veh, zoom, box, opts) {
     var step = Math.ceil(idx.length / 60);
     idx = idx.filter(function (k, ii) { return ii % step === 0 || k === myIdx || k === from || k === to; });
   }
+  var city = String(stops[myIdx].name || '').split(' ')[0];
   var points = idx.map(function (k) {
     var q = px(pts[k]);
-    return { x: q.x, y: q.y, flags: (k < p - 1e-6 ? FLAG.PASSED : 0) | (k === myIdx ? FLAG.MINE : 0) | (k === 0 || k === n - 1 ? FLAG.END : 0) };
+    return { x: q.x, y: q.y, k: k, name: shortName(stops[k].name, city),
+             flags: (k < p - 1e-6 ? FLAG.PASSED : 0) | (k === myIdx ? FLAG.MINE : 0) | (k === 0 || k === n - 1 ? FLAG.END : 0) };
   });
   var v = px(vp);
   var next = Math.min(n - 1, Math.floor(p + 1e-6) + 1);	// first stop ahead of the vehicle
@@ -190,12 +200,12 @@ function track(stops, myIdx, veh, zoom, box, opts) {
     points: points, vx: v.x, vy: v.y,
     bearing: isFinite(veh.bearing) ? Math.round(veh.bearing) : -1,
     stopsAway: stopsAway, meters: Math.round(meters), passed: passed, atStop: atStop, waiting: waiting,
-    nextName: stops[next] ? stops[next].name : '', myName: stops[myIdx] ? stops[myIdx].name : '',
+    nextName: shortName(stops[next] && stops[next].name, city), myName: shortName(stops[myIdx].name, city), myK: myIdx,
     offRoute: Math.round(loc.off)
   };
 }
 
 module.exports = {
   createVehicleSource: createVehicleSource, xhrBinary: xhrBinary,
-  tripStops: tripStops, findStop: findStop, track: track, FLAG: FLAG
+  tripStops: tripStops, findStop: findStop, track: track, shortName: shortName, FLAG: FLAG
 };

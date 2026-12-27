@@ -169,7 +169,7 @@ test('vehicle tracking: board -> REQ_VEHICLE -> VEHICLE with route and position'
   await h.tick();
   const v = lastVehicle();
   assert.equal(v.status, P.STATUS.OK);
-  assert.equal(v.myName, 'Malmö Centralstation');
+  assert.equal(v.myName, 'Centralstation');
   assert.equal(v.stopsAway, 2);	// Anna Lindhs plats, then Malmö C
   assert.ok(v.meters > 400 && v.meters < 1000, `meters ${v.meters}`);
   assert.equal(v.bearing, 120);

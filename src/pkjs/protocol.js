@@ -70,11 +70,34 @@ function encodeVehicle(v) {
   var t = v.t || { points: [], vx: 0, vy: 0, bearing: -1, stopsAway: 0, meters: 0, passed: false, atStop: false, nextName: '', myName: '' };
   var out = [rec([v.tripId, v.status || 0, v.posTs || 0, v.fetchedAt || 0, v.zoom || 0,
     t.vx, t.vy, t.bearing, t.stopsAway, t.meters, t.passed ? 1 : t.atStop ? 2 : t.waiting ? 3 : 0, t.nextName, t.myName])];
-  t.points.forEach(function (q) { out.push(rec([q.x, q.y, q.flags])); });
+  var names = t.points.map(function (q) { return q.name || ''; });
+  // The watch inbox is 2 KB. If needed, drop names furthest (along the route) from my stop first;
+  // the watch then shows those stops without a name.
+  var order = t.points.map(function (q, i) { return i; }).filter(function (i) { return names[i]; })
+    .sort(function (a, b) { return Math.abs(t.points[b].k - t.myK) - Math.abs(t.points[a].k - t.myK); });
+  var size = function () {
+    return utf8Len(out[0]) + t.points.reduce(function (n, q, i) { return n + utf8Len(rec([q.x, q.y, q.flags, q.k, names[i]])) + 1; }, 0);
+  };
+  for (var j = 0, total = size(); total > VEHICLE_BUDGET && j < order.length; j++) {
+    total -= utf8Len(names[order[j]]);
+    names[order[j]] = '';
+  }
+  t.points.forEach(function (q, i) { out.push(rec([q.x, q.y, q.flags, q.k == null ? i : q.k, names[i]])); });
   return out.join(RS);
+}
+
+var VEHICLE_BUDGET = 1800;	// bytes of DATA; leaves room for the dictionary header in a 2048 B inbox
+
+function utf8Len(str) {
+  var n = 0;
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : (c >= 0xd800 && c < 0xdc00) ? (i++, 4) : 3;
+  }
+  return n;
 }
 
 module.exports = {
   VER: VER, TYPE: TYPE, STATUS: STATUS, FLAG: FLAG, PREF: PREF,
-  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle
+  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
 };
