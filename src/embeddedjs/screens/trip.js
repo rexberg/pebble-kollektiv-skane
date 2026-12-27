@@ -31,7 +31,9 @@ export default function tripScreen(app, stopIdx, d) {
 	return {
 		name: "trip",
 		onEnter() {
-			request();
+			// Details has usually just loaded this trip: decoding a second copy can exhaust the chunk heap.
+			const t = trip();
+			if (!t || nowSec() - t.fetchedAt > 30) request();
 			refreshTimer = setInterval(request, REFRESH_MS);
 			tickTimer = setInterval(() => app.redraw(), 10000);
 		},
@@ -77,20 +79,21 @@ export default function tripScreen(app, stopIdx, d) {
 				render.fillRectangle(colors.line, 0, y + ROW - 1, W, 1);
 			}
 			if (scroll + visible < n) render.fillRectangle(colors.muted, W - 3, H - 6, 3, 6);	// more below
-			this.t = t;
 		},
+		// No reference to the trip is kept here, so the old one can be freed while a new one is decoded.
 		onButton(type, recognizer) {
-			const n = this.t?.n ?? 0;
+			const t = trip(), n = t?.n ?? 0;
 			if (type === "up" && n) { sel = Math.max(0, sel - 1); app.redraw(); }
 			else if (type === "down" && n) { sel = Math.min(n - 1, sel + 1); app.redraw(); }
 			else if (type === "select" && recognizer === "long") request();
-			else if (type === "select" && n) choose(this.t, sel);
+			else if (type === "select" && n) choose(t, sel);
 			else if (type === "back") app.pop();
 		},
 		onTap(x, y) {
-			if (y < TOP || !this.t) return;
+			const t = trip();
+			if (y < TOP || !t) return;
 			const k = scroll + Math.floor((y - TOP) / ROW);
-			if (k < this.t.n) choose(this.t, k);
+			if (k < t.n) choose(t, k);
 		}
 	};
 }

@@ -37,3 +37,13 @@ test('10-row board stays well under AppMessage limit', () => {
   const bytes = Buffer.byteLength(P.encodeBoard({ ...board, rows }), 'utf8');
   assert.ok(bytes < 1000, `${bytes} bytes`);
 });
+
+test('watch decoders walk messages in place: empty records, missing fields, no rows', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const t = W.decodeTrip('x\x1f0\x1f5\x1f100\x1e\x1eA\x1f2\x1f1\x1eB\x1f\x1f4\x1e');
+  assert.deepEqual([t.n, t.names, [...t.ts], [...t.fl]], [2, ['A', 'B'], [102, 0], [1, 4]]);
+  assert.deepEqual([W.decodeTrip('x\x1f11\x1f5\x1f0').n, W.decodeTrip('x\x1f11\x1f5\x1f0').status], [0, 11]);
+  const v = W.decodeVehicle('t\x1f0\x1f1000\x1f1001\x1f1\x1f5\x1f6\x1f90\x1f2\x1f300\x1f0\x1fNext\x1fMine\x1e10\x1f20\x1f2\x1f7\x1fStop\x1f60\x1e11\x1f21\x1f0');
+  assert.deepEqual([v.n, [...v.xs], [...v.ks], v.names, [...v.ts]], [2, [10, 11], [7, 1], ['Stop', ''], [1060, 0]]);
+  assert.deepEqual([v.nextName, v.myName, v.bearing], ['Next', 'Mine', 90]);
+});

@@ -313,9 +313,11 @@ test('trip encoding stays within budget on very long routes and keeps the end of
   const stops = Array.from({ length: 90 }, (_, i) => ({ name: `Hållplatsen Östra Ängsvägen ${i}`, t: 1798362000 + i * 120, rt: true, mine: i === 0 }));
   stops[89].name = 'Ändhållplats';
   const data = P.encodeTrip({ tripId: 'x', status: 0, fetchedAt: 1, stops });
-  assert.ok(P.utf8Len(data) <= P.VEHICLE_BUDGET, `${P.utf8Len(data)} bytes`);
+  assert.ok(P.utf8Len(data) <= P.TRIP_BUDGET, `${P.utf8Len(data)} bytes`);
   const d = W.decodeTrip(data);
-  assert.ok(stopsOf(d).length > 30 && stopsOf(d).length < 90);
+  assert.ok(stopsOf(d).length > 25 && stopsOf(d).length < 90, `${stopsOf(d).length} stops`);
+  assert.ok(stopsOf(d).every((s) => s.name.length <= 16));
+  assert.equal(stopsOf(d)[1].name, 'Hållplatsen Öst.', 'stops next to mine are kept');
   assert.equal(stopsOf(d)[0].mine, true);
   assert.deepEqual([stopsOf(d).at(-1).name, stopsOf(d).at(-1).t], ['Ändhållplats', 1798362000 + 89 * 120]);
 });

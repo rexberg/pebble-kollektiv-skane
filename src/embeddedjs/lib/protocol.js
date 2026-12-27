@@ -40,31 +40,69 @@ export function decodeBoard(data) {
 export const POINT = { PASSED: 1, MINE: 2, END: 4 };
 
 export function decodeVehicle(data) {
-	const recs = String(data).split(RS);
-	const h = recs[0].split(FS);
+	const s = String(data), r = Records(s);
+	const h = s.substring(0, r.end).split(FS);	// the header is short; the points are walked in place
 	const st = Number(h[10]);
 	const posTs = Number(h[2]);
 	return {
-		tripId: h[0], status: Number(h[1]), posTs: Number(h[2]), fetchedAt: Number(h[3]), zoom: Number(h[4]),
+		tripId: h[0], status: Number(h[1]), posTs, fetchedAt: Number(h[3]), zoom: Number(h[4]),
 		vx: Number(h[5]), vy: Number(h[6]), bearing: Number(h[7]), stopsAway: Number(h[8]), meters: Number(h[9]),
 		passed: st === 1, atStop: st === 2, waiting: st === 3, nextName: h[11] || "", myName: h[12] || "",
-		...decodePoints(recs, posTs)
+		...decodePoints(r, posTs)
+	};
+}
+
+// Walks DATA in place: the XS chunk heap (strings) can't hold the message, a split copy of it and
+// the decoded result at once (stress walkthrough, 2026-12-27). Only kept strings are allocated.
+// r.next() moves to the next non-empty record; r.str()/r.num() read its fields in order.
+function Records(s) {
+	let a = 0, end = s.indexOf(RS), f = 0, x = 0, y = 0;
+	if (end < 0) end = s.length;
+	const field = () => {	// x, y = [start, stop) of the next field in the current record (no allocation)
+		x = Math.min(f, end);
+		y = s.indexOf(FS, x);
+		if (y < 0 || y > end) y = end;
+		f = y + 1;
+	};
+	return {
+		get end() { return end; },
+		count() {	// non-empty records after the current one
+			let n = 0;
+			for (let i = end; i < s.length; ) {
+				const j = s.indexOf(RS, i + 1), stop = j < 0 ? s.length : j;
+				if (stop > i + 1) n++;
+				i = stop;
+			}
+			return n;
+		},
+		next() {
+			while (end < s.length) {
+				a = end + 1;
+				end = s.indexOf(RS, a);
+				if (end < 0) end = s.length;
+				if (end > a) { f = a; return true; }
+			}
+			return false;
+		},
+		str() { field(); return y > x ? s.substring(x, y) : ""; },
+		num() { field(); return y > x ? Number(s.substring(x, y)) : NaN; }
 	};
 }
 
 // Map points as parallel typed arrays, not one object per point: the XS slot heap is the watch's
 // tightest memory, and a 60-stop route as objects costs ~8 KB of it. i-th point: xs[i], ys[i],
 // fl[i] (POINT flags), ks[i] (trip stop index), ts[i] (epoch, 0 = unknown), names[i].
-function decodePoints(recs, posTs) {
-	let n = recs.length - 1;	// records after the header; avoid copying the array
-	while (n > 0 && !recs[n]) n--;
+function decodePoints(r, posTs) {
+	const n = r.count();
 	const out = { n, xs: new Int16Array(n), ys: new Int16Array(n), fl: new Uint8Array(n), ks: new Uint16Array(n),
 		ts: new Int32Array(n), names: new Array(n) };
-	for (let i = 0; i < n; i++) {
-		const f = recs[i + 1].split(FS);
-		out.xs[i] = Number(f[0]); out.ys[i] = Number(f[1]); out.fl[i] = Number(f[2]); out.ks[i] = Number(f[3] ?? i);
-		out.names[i] = f[4] || "";
-		out.ts[i] = f[5] ? posTs + Number(f[5]) : 0;
+	for (let i = 0; i < n && r.next(); i++) {
+		out.xs[i] = r.num(); out.ys[i] = r.num(); out.fl[i] = r.num();
+		const k = r.num();
+		out.ks[i] = Number.isNaN(k) ? i : k;
+		out.names[i] = r.str();
+		const dt = r.num();
+		out.ts[i] = Number.isNaN(dt) ? 0 : posTs + dt;
 	}
 	return out;
 }
@@ -73,16 +111,15 @@ export const TRIP_STOP = { RT: 1, CANCELLED: 2, MINE: 4, FAV: 8 };
 
 // -> { tripId, status, fetchedAt, n, names[], ts: Int32Array (epoch, 0 = unknown), fl: Uint8Array (TRIP_STOP) }
 export function decodeTrip(data) {
-	const recs = String(data).split(RS);
-	const h = recs[0].split(FS);
-	const base = Number(h[3]);
-	const rows = recs.slice(1).filter(Boolean), n = rows.length;
+	const s = String(data), r = Records(s);
+	const h = s.substring(0, r.end).split(FS);
+	const base = Number(h[3]), n = r.count();
 	const t = { tripId: h[0], status: Number(h[1]), fetchedAt: Number(h[2]), n, names: new Array(n), ts: new Int32Array(n), fl: new Uint8Array(n) };
-	for (let i = 0; i < n; i++) {
-		const f = rows[i].split(FS);
-		t.names[i] = f[0];
-		t.ts[i] = f[1] !== "" && base ? base + Number(f[1]) : 0;
-		t.fl[i] = Number(f[2]);
+	for (let i = 0; i < n && r.next(); i++) {
+		t.names[i] = r.str();
+		const dt = r.num();
+		t.ts[i] = !Number.isNaN(dt) && base ? base + dt : 0;
+		t.fl[i] = r.num() || 0;
 	}
 	return t;
 }

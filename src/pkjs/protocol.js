@@ -96,7 +96,10 @@ function encodeVehicle(v) {
   return out.join(RS);
 }
 
-var VEHICLE_BUDGET = 1800;	// bytes of DATA; leaves room for the dictionary header in a 2048 B inbox
+// Bytes of DATA. The watch inbox is 2 KB, but the decoded copy has to fit the watch's 18 KB XS chunk
+// heap next to everything else: a stress walkthrough (2026-12-27) crashed with 1.8 KB trips.
+var VEHICLE_BUDGET = 1300;
+var TRIP_BUDGET = 1100;
 
 function utf8Len(str) {
   var n = 0;
@@ -110,8 +113,8 @@ function utf8Len(str) {
 var TRIP_FLAG = { RT: 1, CANCELLED: 2, MINE: 4, FAV: 8 };
 
 // trip: {tripId, status, fetchedAt, stops: [{name, t, rt, cancelled, mine}]} from my stop to the end.
-// Times relative to the first stop's time. Kept under the inbox budget: shorter names first, then
-// middle stops are thinned (the end of the line is always kept).
+// Times relative to the first stop's time. Kept under TRIP_BUDGET: names are shortened to 16
+// characters, then stops furthest from mine are dropped (the end of the line is always kept).
 function encodeTrip(trip) {
   var stops = trip.stops || [];
   var base = stops.length && stops[0].t ? stops[0].t : 0;
@@ -123,15 +126,13 @@ function encodeTrip(trip) {
       return rec([name, s.t && base ? s.t - base : '', flags]);
     })).join(RS);
   };
-  var caps = [22, 16, 12], out;
-  for (var i = 0; i < caps.length; i++) {
-    out = build(stops, caps[i]);
-    if (utf8Len(out) <= VEHICLE_BUDGET) return out;
-  }
+  var out = build(stops, 22);
+  if (utf8Len(out) <= TRIP_BUDGET) return out;
   var list = stops.slice();
-  while (list.length > 2 && utf8Len(out) > VEHICLE_BUDGET) {
+  out = build(list, 16);
+  while (list.length > 2 && utf8Len(out) > TRIP_BUDGET) {
     list.splice(list.length - 2, 1);	// drop the second-to-last (far from me, the end stays)
-    out = build(list, 12);
+    out = build(list, 16);
   }
   return out;
 }
@@ -148,5 +149,5 @@ function encodeSummary(list) {
 
 module.exports = {
   VER: VER, TYPE: TYPE, STATUS: STATUS, FLAG: FLAG, PREF: PREF,
-  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, encodeSummary: encodeSummary, encodeTrip: encodeTrip, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
+  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, encodeSummary: encodeSummary, encodeTrip: encodeTrip, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET, TRIP_BUDGET: TRIP_BUDGET
 };
