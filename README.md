@@ -22,7 +22,15 @@ GTFS-RT `VehiclePositions` (GTFS Regional) is reserved for the planned vehicle t
 - **SkåneExpressen:** these buses reuse city line numbers (city bus 8 vs SkåneExpressen 8) and are recognised by a `SkåneExpressen` prefix in `route.direction`. The app labels them `SE8` and filters lines by an ID made of mode + label (`B8`, `BSE8`, `S1` for tram, `TPåg`).
 - **Arrivals:** trips ending at the queried stop are included in the response. The app drops them (`destination.id === stop.id`).
 - **Live data coverage:** live predictions exist for roughly 20–40 % of departures at a time, mostly city buses. The rest show as `~ scheduled`.
-- **Trip IDs:** these are 18-digit Samtrafiken IDs (e.g. `121120100402235166`, trains `400000000000004693`). Matching them to GTFS-RT `VehiclePositions` is still to be checked in Phase 6, which needs a GTFS Regional key.
+- **Trip IDs:** these are 18-digit Samtrafiken IDs (e.g. `121120100402235166`, trains `400000000000004693`).
+
+### Vehicle positions (feasibility check, 2026-12-27)
+`tools/vehicles-probe.js` reads `GTFS_RT_KEY` (GTFS Regional Realtime) and `TRAFIKLAB_KEY` from `.env`.
+- **Feed:** Skånetrafiken `VehiclePositions.pb` is about 75 KB per fetch (gzip handled by the transport) and decodes in under 10 ms in Node with `src/pkjs/gtfsrt.js`.
+- **Contents:** about 1,050 vehicles, positions 3–4 s old, all with bearing and speed. About 350 carry a `trip_id`; `route_id` is almost never set.
+- **Matching:** Realtime API `trip_id` **matches GTFS-RT `trip_id` directly**. In practice, a departure with live data (`is_realtime`) has a matching vehicle. Pågatåg, SJ, Vy and other scheduled-only departures don't.
+- **Route context:** `GET /v1/trips/{trip_id}/{start_date}` (Trafiklab Trips, beta) returns the trip's ordered `calls` with stop name, lat/lon and times (about 12 KB). It's enough to draw the route as a stop-to-stop polyline without static GTFS shapes.
+- **Still to verify on the phone:** binary download (`responseType = 'arraybuffer'`) and decode speed in PKJS.
 
 ## Getting an API key
 1. Create an account at <https://www.trafiklab.se/> and a project.

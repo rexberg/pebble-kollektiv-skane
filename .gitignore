@@ -5,3 +5,4 @@ node_modules/
 .lock-waf*
 .DS_Store
 tests/fixtures/*.raw.json
+tests/fixtures/*.raw.pb
