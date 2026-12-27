@@ -24,6 +24,10 @@
   .status { min-height:1.4em; font-size:14px; margin-top:6px; }
   .status.err { color:var(--danger); } .status.ok { color:var(--ok); }
   .result { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--line); gap:8px; }
+  .keystate { display:flex; gap:10px; align-items:flex-start; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid var(--line); }
+  .keystate .icon { font-size:20px; line-height:1.2; }
+  .keystate.ok { border-color:var(--ok); } .keystate.err { border-color:var(--danger); } .keystate.none { border-style:dashed; }
+  .keystate b { display:block; }
   .stop-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .stop-name { font-weight:600; }
   .lines { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
@@ -38,11 +42,13 @@
 
 <h2>Trafiklab API key</h2>
 <div class="card">
-  <p class="muted">Use a key for the <b>Trafiklab Realtime API</b> (free at trafiklab.se). It is stored only on this phone.</p>
-  <div class="row">
+  <div id="keyState" class="keystate none" role="status" aria-live="polite"></div>
+  <label for="apiKey" id="apiKeyLabel" class="muted">Key for the <b>Trafiklab Realtime API</b> (free at trafiklab.se). Stored only on this phone.</label>
+  <div class="row" style="margin-top:6px">
     <input class="grow" id="apiKey" type="password" autocomplete="off" placeholder="Paste API key">
     <button class="ghost" id="testKey">Test</button>
   </div>
+  <div class="row" style="margin-top:8px"><button class="danger small" id="removeKey" hidden>Remove key</button></div>
   <div id="keyStatus" class="status"></div>
 </div>
 
@@ -78,7 +84,7 @@
 <script>
 (function () {
   'use strict';
-  var state = { settings: null, hasKey: false, lines: {} };
+  var state = { settings: null, hasKey: false, keyHint: '', lastApi: null, lines: {} };
   var $ = function (id) { return document.getElementById(id); };
   var ERR = { 1: 'No internet connection', 2: 'Invalid API key', 3: 'API limit reached, try again shortly', 4: 'Trafiklab is unavailable', 5: 'Unexpected response', 6: 'Enter an API key first' };
 
@@ -119,11 +125,50 @@
   }
 
   // ---- rendering ----
+  function applyKeyInfo(res) {
+    if (!res) return;
+    if (res.settings) state.settings = res.settings;
+    if ('hasKey' in res) { state.hasKey = res.hasKey; state.keyHint = res.keyHint || ''; state.lastApi = res.lastApi || null; }
+  }
+
+  function hhmm(ms) {
+    var d = new Date(ms);
+    var today = new Date().toDateString() === d.toDateString();
+    var t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return today ? t : d.toLocaleDateString() + ' ' + t;
+  }
+
+  function renderKey() {
+    var box = $('keyState'), last = state.lastApi, icon, title, detail, kind;
+    if (!state.hasKey) {
+      kind = 'none'; icon = '○'; title = 'No API key saved';
+      detail = state.settings && state.settings.demo ? 'The watch is showing demo data.' : 'The watch cannot load departures until a key is added.';
+    } else if (last && last.ok) {
+      kind = 'ok'; icon = '✓'; title = 'API key saved (' + state.keyHint + ') and working';
+      detail = 'Last successful request ' + hhmm(last.at) + '.';
+    } else if (last && !last.ok && (last.code === 1)) {
+      kind = 'none'; icon = '!'; title = 'API key saved (' + state.keyHint + ')';
+      detail = 'Last request at ' + hhmm(last.at) + ' failed: no internet connection.';
+    } else if (last && !last.ok) {
+      kind = 'err'; icon = '✕'; title = 'API key saved (' + state.keyHint + '), but not working';
+      detail = 'Last request at ' + hhmm(last.at) + ' failed: ' + (ERR[last.code] || 'error') + '.';
+    } else {
+      kind = 'none'; icon = '✓'; title = 'API key saved (' + state.keyHint + ')';
+      detail = 'Not used yet. Tap Test to check it.';
+    }
+    box.className = 'keystate ' + kind;
+    box.innerHTML = '';
+    box.appendChild(el('span', { 'class': 'icon', 'aria-hidden': 'true', text: icon }));
+    box.appendChild(el('div', {}, [el('b', { text: title }), el('span', { 'class': 'muted', text: detail })]));
+    $('apiKey').placeholder = state.hasKey ? 'Paste a new key to replace it' : 'Paste API key';
+    $('removeKey').hidden = !state.hasKey;
+  }
+
   function render() {
     var s = state.settings;
     ['limit', 'refreshSec'].forEach(function (k) { $(k).value = s[k]; });
     ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { $(k).checked = !!s[k]; });
-    $('apiKey').placeholder = state.hasKey ? 'Key saved (enter a new one to replace)' : 'Paste API key';
+    renderKey();
     renderStops();
   }
 
@@ -270,7 +315,7 @@
     var msg = { op: 'save', settings: collect() };
     if (key) msg.apiKey = key;
     return call(msg).then(function (res) {
-      state.settings = res.settings; state.hasKey = res.hasKey;
+      applyKeyInfo(res);
       $('apiKey').value = '';
       render();
       status($('saveStatus'), 'Saved. The watch updates in a moment.', 'ok');
@@ -285,14 +330,29 @@
     status($('keyStatus'), 'Testing…');
     var p = key ? call({ op: 'save', settings: collect(), apiKey: key }) : Promise.resolve();
     p.then(function (res) {
-      if (res) { state.settings = res.settings; state.hasKey = res.hasKey; $('apiKey').value = ''; render(); }
+      if (res) { applyKeyInfo(res); $('apiKey').value = ''; render(); }
+      if (!state.hasKey) throw { code: 6 };
       return call({ op: 'testKey' });
-    }).then(function () { status($('keyStatus'), 'Key works and is saved.', 'ok'); },
-            function (r) { status($('keyStatus'), errText(r), 'err'); });
+    }).then(function (res) {
+      applyKeyInfo(res); renderKey();
+      status($('keyStatus'), '');
+    }, function (r) {
+      status($('keyStatus'), errText(r), 'err');
+      call({ op: 'get' }).then(function (res) { applyKeyInfo(res); renderKey(); }, function () {});
+    });
+  });
+  $('removeKey').addEventListener('click', function (e) {
+    var b = e.target;
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Tap again to remove'; return; }
+    b.dataset.confirm = ''; b.textContent = 'Remove key';
+    call({ op: 'removeKey' }).then(function (res) {
+      applyKeyInfo(res); render();
+      status($('keyStatus'), 'Key removed.', 'ok');
+    }, function (r) { status($('keyStatus'), errText(r), 'err'); });
   });
 
   call({ op: 'get' }).then(function (res) {
-    state.settings = res.settings; state.hasKey = res.hasKey;
+    applyKeyInfo(res);
     status($('conn'), '');
     render();
   }, function (r) {

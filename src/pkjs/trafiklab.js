@@ -36,16 +36,20 @@ function createClient(opts) {
     recent = recent.filter(function (x) { return t - x < 60000; });
     if (recent.length >= perMinute) return Promise.reject(ApiError(STATUS.QUOTA, 'local rate guard'));
     recent.push(t);
+    var report = function (ok, code) { if (opts.onResult) opts.onResult({ ok: ok, code: code, at: now() }); };
     return http(url).then(function (res) {
       if (res.status >= 200 && res.status < 300) {
         backoff = { until: 0, delay: 0 };
+        report(true, 0);
         try { return JSON.parse(res.body); } catch (e) { throw ApiError(STATUS.BAD_DATA, 'invalid JSON'); }
       }
       var code = classify(res.status);
+      report(false, code);
       if (code === STATUS.QUOTA || code === STATUS.SERVER) bump(code);
       throw ApiError(code, 'HTTP ' + res.status);
     }, function () {
       bump(STATUS.NO_NET);
+      report(false, STATUS.NO_NET);
       throw ApiError(STATUS.NO_NET, 'network error');
     });
   }

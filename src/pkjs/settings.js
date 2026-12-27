@@ -58,9 +58,15 @@ function save(store, s) {
 function getApiKey(store) { return store.getItem(API_KEY) || ''; }
 function setApiKey(store, k) { store.setItem(API_KEY, String(k || '').trim()); }
 
+// Last 4 characters only, so the user can recognise which key is saved.
+function keyHint(store) {
+  var k = getApiKey(store);
+  return k.length >= 8 ? '…' + k.slice(-4) : (k ? '…' : '');
+}
+
 function enabledStops(s) { return s.stops.filter(function (x) { return x.enabled; }); }
 
 module.exports = {
   DEFAULTS: DEFAULTS, load: load, save: save, sanitize: sanitize,
-  getApiKey: getApiKey, setApiKey: setApiKey, enabledStops: enabledStops
+  getApiKey: getApiKey, setApiKey: setApiKey, keyHint: keyHint, enabledStops: enabledStops
 };

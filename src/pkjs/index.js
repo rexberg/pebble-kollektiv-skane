@@ -5,10 +5,24 @@ var deps = require('./departures');
 var trafiklab = require('./trafiklab');
 
 var store = localStorage;
+var LAST_API = 'lastApi';
 var client = trafiklab.createClient({
   http: trafiklab.xhrTransport,
-  getKey: function () { return settings.getApiKey(store); }
+  getKey: function () { return settings.getApiKey(store); },
+  onResult: function (r) { store.setItem(LAST_API, JSON.stringify(r)); }
 });
+
+// What the settings page shows about the key: saved?, which one, and does it work.
+function keyInfo() {
+  var last = null;
+  try { last = JSON.parse(store.getItem(LAST_API) || 'null'); } catch (e) { last = null; }
+  return { hasKey: !!settings.getApiKey(store), keyHint: settings.keyHint(store), lastApi: last };
+}
+
+function resetKeyState() {
+  store.setItem(LAST_API, 'null');
+  client.clear();
+}
 
 // ---- outgoing AppMessage queue (one in flight at a time) ----
 var queue = [];
@@ -129,16 +143,21 @@ function handleConfig(msg) {
   var s = current();
   switch (msg.op) {
     case 'get':
-      return Promise.resolve({ settings: s, hasKey: !!settings.getApiKey(store) });
+      return Promise.resolve(Object.assign({ settings: s }, keyInfo()));
     case 'save':
       if (typeof msg.apiKey === 'string') {
         settings.setApiKey(store, msg.apiKey);
-        client.clear();
+        resetKeyState();
       }
       var saved = settings.save(store, msg.settings || s);
       if (settings.getApiKey(store) && saved.demo) saved = settings.save(store, Object.assign({}, saved, { demo: false }));
       sendStops();
-      return Promise.resolve({ settings: saved, hasKey: !!settings.getApiKey(store) });
+      return Promise.resolve(Object.assign({ settings: saved }, keyInfo()));
+    case 'removeKey':
+      settings.setApiKey(store, '');
+      resetKeyState();
+      sendStops();
+      return Promise.resolve(Object.assign({ settings: current() }, keyInfo()));
     case 'search':
       return client.searchStops(String(msg.q || '')).then(function (res) {
         return {
@@ -155,7 +174,8 @@ function handleConfig(msg) {
         return { lines: deps.servedLines(all), platforms: platforms };
       });
     case 'testKey':
-      return client.searchStops('Malmö').then(function () { return { ok: true }; });
+      client.clear();	// force a real request
+      return client.searchStops('Malmö').then(function () { return keyInfo(); });
     default:
       return Promise.reject({ code: -1, message: 'unknown op' });
   }

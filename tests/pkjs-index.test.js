@@ -88,3 +88,32 @@ test('key configured but no stops -> NO_STOPS error', async () => {
   await h.tick();
   assert.ok(h.sent.some((m) => m.TYPE === P.TYPE.ERROR && m.DATA === String(P.STATUS.NO_STOPS)));
 });
+
+test('settings page sees key status: hint, last result, removal', async () => {
+  const h = harness();
+  let info = await h.config({ op: 'get' });
+  assert.equal(info.hasKey, false);
+  assert.equal(info.lastApi, null);
+
+  info = await h.config({ op: 'save', apiKey: 'abcdefgh1234', settings: { stops: [{ areaId: '740000003', name: 'Malmö C' }] } });
+  assert.equal(info.keyHint, '…1234');
+  assert.equal(info.lastApi, null, 'new key starts untested');
+  assert.ok(!JSON.stringify(info).includes('abcdefgh'), 'only the last 4 chars are exposed');
+
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+  await h.tick();
+  info = await h.config({ op: 'get' });
+  assert.equal(info.lastApi.ok, true, 'watch refresh is recorded as a successful use');
+
+  h.setHttp('badkey');
+  const t = await h.config({ op: 'testKey' });
+  assert.equal(t.ok, false);
+  assert.equal(t.code, P.STATUS.BAD_KEY);
+  info = await h.config({ op: 'get' });
+  assert.deepEqual([info.lastApi.ok, info.lastApi.code], [false, P.STATUS.BAD_KEY]);
+
+  info = await h.config({ op: 'removeKey' });
+  assert.equal(info.hasKey, false);
+  assert.equal(info.keyHint, '');
+  assert.equal(info.lastApi, null);
+});
