@@ -1,6 +1,10 @@
 // Integration test: runs src/pkjs/index.js against fake Pebble/localStorage/XHR globals.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+
+// Watch decoders return parallel typed arrays; turn them into objects for assertions.
+const pts = (v) => Array.from({ length: v.n }, (_, i) => ({ x: v.xs[i], y: v.ys[i], flags: v.fl[i], k: v.ks[i], name: v.names[i], t: v.ts[i] }));
+const stopsOf = (t) => Array.from({ length: t.n }, (_, i) => ({ name: t.names[i], t: t.ts[i], rt: !!(t.fl[i] & 1), cancelled: !!(t.fl[i] & 2), mine: !!(t.fl[i] & 4) }));
 const fixture = JSON.stringify(require('./fixtures/departures-synthetic.json'));
 const P = require('../src/pkjs/protocol');
 const tripFixture = JSON.stringify(require('./fixtures/trip-line8-live.json'));
@@ -173,7 +177,7 @@ test('vehicle tracking: board -> REQ_VEHICLE -> VEHICLE with route and position'
   assert.equal(v.stopsAway, 2);	// Anna Lindhs plats, then Malmö C
   assert.ok(v.meters > 400 && v.meters < 1000, `meters ${v.meters}`);
   assert.equal(v.bearing, 120);
-  assert.ok(v.points.length >= 3 && v.points.some((q) => q.flags & W.POINT.MINE));
+  assert.ok(pts(v).length >= 3 && pts(v).some((q) => q.flags & W.POINT.MINE));
   assert.ok(h.requests.some((u) => u.includes('/trips/1002/2026-12-27') || u.includes('/trips/1002/')), 'trip details fetched');
   assert.equal((await h.config({ op: 'get' })).rt.lastApi.ok, true);
 
@@ -266,4 +270,42 @@ test('board: last departure as a departed first row (configurable), trackable vi
   } finally {
     Date.now = () => FIXED_NOW;
   }
+});
+
+test('trip arrivals: remaining stops from my stop with expected times (normal API key only)', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const V = require('../src/pkjs/vehicles');
+  const tripStops = V.tripStops(JSON.parse(tripFixture));
+  const h = harness();
+  await h.config({ op: 'save', apiKey: 'k', settings: { stops: [{ areaId: '740000003', name: 'Malmö C' }] } });
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+  await h.tick();
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_TRIP, DATA: '0\x1f1002' } });
+  await h.tick();
+  const lastTrip = () => W.decodeTrip(h.sent.filter((m) => m.TYPE === P.TYPE.TRIP).at(-1).DATA);
+  const t = lastTrip();
+  assert.equal(t.status, P.STATUS.OK);
+  assert.equal(stopsOf(t).length, 17, 'Malmö C (call 6) to Lindängen (call 22)');
+  assert.deepEqual([stopsOf(t)[0].name, stopsOf(t)[0].mine], ['Centralstation', true]);
+  assert.equal(stopsOf(t)[0].t, tripStops[6].dep, 'my stop: departure time');
+  assert.equal(stopsOf(t)[4].name, 'Triangeln');
+  assert.equal(stopsOf(t)[4].t, tripStops[10].arr, 'others: expected arrival');
+  assert.equal(stopsOf(t).at(-1).name, 'Lindängen');
+  assert.ok(stopsOf(t).every((s) => s.rt));
+
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_TRIP, DATA: '0\x1fnope' } });
+  await h.tick();
+  assert.equal(lastTrip().status, P.STATUS.NO_TRIP);
+});
+
+test('trip encoding stays within budget on very long routes and keeps the end of the line', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const stops = Array.from({ length: 90 }, (_, i) => ({ name: `Hållplatsen Östra Ängsvägen ${i}`, t: 1798362000 + i * 120, rt: true, mine: i === 0 }));
+  stops[89].name = 'Ändhållplats';
+  const data = P.encodeTrip({ tripId: 'x', status: 0, fetchedAt: 1, stops });
+  assert.ok(P.utf8Len(data) <= P.VEHICLE_BUDGET, `${P.utf8Len(data)} bytes`);
+  const d = W.decodeTrip(data);
+  assert.ok(stopsOf(d).length > 30 && stopsOf(d).length < 90);
+  assert.equal(stopsOf(d)[0].mine, true);
+  assert.deepEqual([stopsOf(d).at(-1).name, stopsOf(d).at(-1).t], ['Ändhållplats', 1798362000 + 89 * 120]);
 });

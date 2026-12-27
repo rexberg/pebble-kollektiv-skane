@@ -27,7 +27,11 @@ export default function vehicleScreen(app, stopIdx, d) {
 		return v && v.tripId === d.tripId ? v : null;
 	};
 	const request = () => app.requestVehicle(stopIdx, d.tripId, zoom);
-	const hasMap = (v) => v && v.status === STATUS.OK && v.points.length;
+	const hasMap = (v) => v && v.status === STATUS.OK && v.n > 0;
+	// Points are parallel typed arrays (see decodeVehicle): index helpers instead of objects.
+	const indexOfK = (v, k) => { for (let i = 0; i < v.n; i++) if (v.ks[i] === k) return i; return -1; };
+	const firstAhead = (v) => { for (let i = 0; i < v.n; i++) if (!(v.fl[i] & POINT.PASSED)) return i; return -1; };
+	const mineIndex = (v) => { for (let i = 0; i < v.n; i++) if (v.fl[i] & POINT.MINE) return i; return -1; };
 
 	function hidePopup() {
 		if (selTimer) clearTimeout(selTimer);
@@ -44,49 +48,51 @@ export default function vehicleScreen(app, stopIdx, d) {
 
 	// Select: next stop ahead of the vehicle first, then along the route, wrapping around.
 	function cycle(v) {
-		const pts = v.points;
-		let i = pts.findIndex(p => p.k === selK);
-		if (selK < 0 || i < 0) {
-			i = pts.findIndex(p => !(p.flags & POINT.PASSED));
-			if (i < 0) i = Math.max(0, pts.findIndex(p => p.flags & POINT.MINE));
+		let i = selK >= 0 ? indexOfK(v, selK) : -1;
+		if (i < 0) {
+			i = firstAhead(v);
+			if (i < 0) i = Math.max(0, mineIndex(v));
 		}
-		else i = (i + 1) % pts.length;
-		showStop(pts[i].k);
+		else i = (i + 1) % v.n;
+		showStop(v.ks[i]);
 	}
 
 	// "Passed 2 min ago" / "in 4 min" from the stop's time (0 = unknown).
-	function when(p, now) {
-		if (!p.t) return "";
-		const min = Math.round((p.t - now) / 60);
-		if (p.flags & POINT.PASSED) return min > -1 ? "just now" : -min + " min ago";
+	function when(v, i, now) {
+		const t = v.ts[i];
+		if (!t) return "";
+		const min = Math.round((t - now) / 60);
+		if (v.fl[i] & POINT.PASSED) return min > -1 ? "just now" : -min + " min ago";
 		if (min < 1) return "now";
-		return min < 60 ? "in " + min + " min" : "at " + clock(p.t);
+		return min < 60 ? "in " + min + " min" : "at " + clock(t);
 	}
 
-	function popupText(v, p) {
-		const title = p.name || "Stop " + (p.k + 1);
-		const ahead = v.points.find(q => !(q.flags & POINT.PASSED));
-		const w = when(p, nowSec());
+	function popupText(v, i) {
+		const f = v.fl[i], k = v.ks[i];
+		const title = v.names[i] || "Stop " + (k + 1);
+		const ahead = firstAhead(v);
+		const w = when(v, i, nowSec());
 		let sub;
-		if (p.flags & POINT.PASSED) sub = (p.flags & POINT.MINE ? "Your stop - passed" : "Passed") + (w ? " " + w : "");
+		if (f & POINT.PASSED) sub = (f & POINT.MINE ? "Your stop - passed" : "Passed") + (w ? " " + w : "");
 		else {
-			const n = ahead ? p.k - ahead.k + 1 : 0;
-			sub = p.flags & POINT.MINE ? "Your stop" : n === 1 ? "Next stop" : n + " stops ahead";
+			const n = ahead >= 0 ? k - v.ks[ahead] + 1 : 0;
+			sub = f & POINT.MINE ? "Your stop" : n === 1 ? "Next stop" : n + " stops ahead";
 			if (w) sub += " - " + w;
 		}
-		if (p.flags & POINT.END) sub += p.k === 0 ? ", first stop" : ", last stop";
+		if (f & POINT.END) sub += k === 0 ? ", first stop" : ", last stop";
 		return [title, sub];
 	}
 
-	function drawPopup(v, p) {
+	function drawPopup(v, i) {
 		const { render, W, fonts, colors } = app.ui;
-		const [title, sub] = popupText(v, p);
+		const px = v.xs[i], py = v.ys[i] + MAP_Y;
+		const [title, sub] = popupText(v, i);
 		const t = fit(render, title, fonts.row, W - 20), u = fit(render, sub, fonts.small, W - 20);
 		const w = Math.max(render.getTextWidth(t, fonts.row), render.getTextWidth(u, fonts.small)) + 12;
 		const h = 38;
-		const x = Math.max(4, Math.min(W - 4 - w, p.x - (w >> 1)));
-		let y = p.y - 12 - h;	// above the stop, else below it, so the dot stays visible
-		if (y < MAP_Y + 2) y = Math.min(BAR_Y - h - 2, p.y + 12);
+		const x = Math.max(4, Math.min(W - 4 - w, px - (w >> 1)));
+		let y = py - 12 - h;	// above the stop, else below it, so the dot stays visible
+		if (y < MAP_Y + 2) y = Math.min(BAR_Y - h - 2, py + 12);
 		render.fillRectangle(colors.select, x - 2, y - 2, w + 4, h + 4);
 		render.fillRectangle(colors.header, x, y, w, h);
 		render.drawText(t, fonts.row, colors.headerFg, x + 6, y + 1);
@@ -96,28 +102,29 @@ export default function vehicleScreen(app, stopIdx, d) {
 
 	function drawMap(v) {
 		const { render, W, fonts, colors } = app.ui;
-		const pts = v.points.map(p => ({ ...p, y: p.y + MAP_Y }));
+		const { n, xs, ys, fl } = v;
 		const vx = v.vx, vy = v.vy + MAP_Y;
 
 		// Route: upcoming in line colour, passed in grey (including the stretch up to the vehicle).
-		for (let i = 0; i + 1 < pts.length; i++)
-			render.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y,
-				pts[i + 1].flags & POINT.PASSED ? colors.line : colors.badge, 3);
 		let lastPassed = -1;
-		pts.forEach((p, i) => { if (p.flags & POINT.PASSED) lastPassed = i; });
-		if (lastPassed >= 0) render.drawLine(pts[lastPassed].x, pts[lastPassed].y, vx, vy, colors.line, 3);
+		for (let i = 0; i < n; i++) {
+			if (fl[i] & POINT.PASSED) lastPassed = i;
+			if (i + 1 < n)
+				render.drawLine(xs[i], ys[i] + MAP_Y, xs[i + 1], ys[i + 1] + MAP_Y, fl[i + 1] & POINT.PASSED ? colors.line : colors.badge, 3);
+		}
+		if (lastPassed >= 0) render.drawLine(xs[lastPassed], ys[lastPassed] + MAP_Y, vx, vy, colors.line, 3);
 
 		// Stops
-		let mine = null;
-		for (const p of pts) {
-			if (p.flags & POINT.MINE) { mine = p; continue; }
-			const r = p.flags & POINT.END ? 4 : 3;
-			render.drawCircle(p.flags & POINT.PASSED ? colors.line : colors.fg, p.x, p.y, r);
-			render.drawCircle(colors.bg, p.x, p.y, r - 2);
+		let mine = -1;
+		for (let i = 0; i < n; i++) {
+			if (fl[i] & POINT.MINE) { mine = i; continue; }
+			const r = fl[i] & POINT.END ? 4 : 3;
+			render.drawCircle(fl[i] & POINT.PASSED ? colors.line : colors.fg, xs[i], ys[i] + MAP_Y, r);
+			render.drawCircle(colors.bg, xs[i], ys[i] + MAP_Y, r - 2);
 		}
-		if (mine) {
-			render.drawCircle(colors.cancel, mine.x, mine.y, 7);
-			render.drawCircle(colors.bg, mine.x, mine.y, 4);
+		if (mine >= 0) {
+			render.drawCircle(colors.cancel, xs[mine], ys[mine] + MAP_Y, 7);
+			render.drawCircle(colors.bg, xs[mine], ys[mine] + MAP_Y, 4);
 		}
 
 		// Vehicle: heading tick, then dot on top.
@@ -130,24 +137,26 @@ export default function vehicleScreen(app, stopIdx, d) {
 
 		// Selected stop: cyan ring, plus its pop-up (which replaces the permanent label).
 		popRect = null;
-		const sel = selK >= 0 ? pts.find(p => p.k === selK) : null;
-		if (sel) {
-			render.drawCircle(colors.select, sel.x, sel.y, 9);
-			render.drawCircle(colors.bg, sel.x, sel.y, 6);
-			render.drawCircle(sel.flags & POINT.MINE ? colors.cancel : colors.fg, sel.x, sel.y, 3);
+		const sel = selK >= 0 ? indexOfK(v, selK) : -1;
+		if (sel >= 0) {
+			const sx = xs[sel], sy = ys[sel] + MAP_Y;
+			render.drawCircle(colors.select, sx, sy, 9);
+			render.drawCircle(colors.bg, sx, sy, 6);
+			render.drawCircle(fl[sel] & POINT.MINE ? colors.cancel : colors.fg, sx, sy, 3);
 			drawPopup(v, sel);
 			return;
 		}
 
 		// Label for my stop, kept inside the map area.
-		if (mine && v.myName) {
+		if (mine >= 0 && v.myName) {
 			const f = fonts.smallBold;
+			const mx = xs[mine], my = ys[mine] + MAP_Y;
 			const label = fit(render, v.myName, f, 110);
 			const w = render.getTextWidth(label, f) + 6;
 			// Centred above the stop (below if no room), so it doesn't hide neighbouring stops on the line.
-			let x = Math.max(2, Math.min(W - 2 - w, mine.x - (w >> 1)));
-			let y = mine.y - 9 - f.height;
-			if (y < MAP_Y + 2) y = mine.y + 9;
+			let x = Math.max(2, Math.min(W - 2 - w, mx - (w >> 1)));
+			let y = my - 9 - f.height;
+			if (y < MAP_Y + 2) y = my + 9;
 			render.fillRectangle(colors.bg, x, y, w, f.height);
 			render.drawText(label, f, colors.cancel, x + 3, y);
 		}
@@ -214,12 +223,12 @@ export default function vehicleScreen(app, stopIdx, d) {
 				return;
 			}
 			if (hasMap(v) && y >= MAP_Y && y < BAR_Y) {
-				let best = null, bd = TAP_RADIUS * TAP_RADIUS;
-				for (const p of v.points) {
-					const dx = p.x - x, dy = p.y + MAP_Y - y, dd = dx * dx + dy * dy;
-					if (dd <= bd) { bd = dd; best = p; }
+				let best = -1, bd = TAP_RADIUS * TAP_RADIUS;
+				for (let i = 0; i < v.n; i++) {
+					const dx = v.xs[i] - x, dy = v.ys[i] + MAP_Y - y, dd = dx * dx + dy * dy;
+					if (dd <= bd) { bd = dd; best = i; }
 				}
-				if (best) { showStop(best.k); return; }
+				if (best >= 0) { showStop(v.ks[best]); return; }
 			}
 			zoom = zoom ? 0 : 1;
 			request();

@@ -12,15 +12,17 @@ var TYPE = {
   ERROR: 3,      // phone -> watch: global error (status code + text)
   VEHICLE: 4,    // phone -> watch: vehicle position + projected route points
   SUMMARY: 5,    // phone -> watch: per stop: last departure, next two
+  TRIP: 6,       // phone -> watch: remaining stops of a trip with expected arrival times
   REQ_STOPS: 10, // watch -> phone
   REQ_BOARD: 11, // watch -> phone, DATA = stop index
   REQ_VEHICLE: 12, // watch -> phone, DATA = stopIdx, tripId, zoom
-  REQ_SUMMARY: 13  // watch -> phone
+  REQ_SUMMARY: 13, // watch -> phone
+  REQ_TRIP: 14     // watch -> phone, DATA = stopIdx, tripId
 };
 
 var STATUS = {
   OK: 0, NO_NET: 1, BAD_KEY: 2, QUOTA: 3, SERVER: 4, BAD_DATA: 5, NO_KEY: 6, NO_STOPS: 7,
-  NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10
+  NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10, NO_TRIP: 11
 };
 
 var FLAG = { RT: 1, CANCELLED: 2, HAS_TRIP: 4, DEPARTED: 8 };
@@ -105,6 +107,34 @@ function utf8Len(str) {
   return n;
 }
 
+var TRIP_FLAG = { RT: 1, CANCELLED: 2, MINE: 4 };
+
+// trip: {tripId, status, fetchedAt, stops: [{name, t, rt, cancelled, mine}]} from my stop to the end.
+// Times relative to the first stop's time. Kept under the inbox budget: shorter names first, then
+// middle stops are thinned (the end of the line is always kept).
+function encodeTrip(trip) {
+  var stops = trip.stops || [];
+  var base = stops.length && stops[0].t ? stops[0].t : 0;
+  var build = function (list, cap) {
+    return [rec([trip.tripId, trip.status || 0, trip.fetchedAt || 0, base])].concat(list.map(function (s) {
+      var name = s.name.length > cap ? s.name.slice(0, cap - 1) + '.' : s.name;
+      var flags = (s.rt ? TRIP_FLAG.RT : 0) | (s.cancelled ? TRIP_FLAG.CANCELLED : 0) | (s.mine ? TRIP_FLAG.MINE : 0);
+      return rec([name, s.t && base ? s.t - base : '', flags]);
+    })).join(RS);
+  };
+  var caps = [22, 16, 12], out;
+  for (var i = 0; i < caps.length; i++) {
+    out = build(stops, caps[i]);
+    if (utf8Len(out) <= VEHICLE_BUDGET) return out;
+  }
+  var list = stops.slice();
+  while (list.length > 2 && utf8Len(out) > VEHICLE_BUDGET) {
+    list.splice(list.length - 2, 1);	// drop the second-to-last (far from me, the end stays)
+    out = build(list, 12);
+  }
+  return out;
+}
+
 // list: [{idx, last, next: [d, d]}]; each departure as line, mode, predEpoch, flags (empty if none).
 function encodeSummary(list) {
   var dep = function (d) {
@@ -117,5 +147,5 @@ function encodeSummary(list) {
 
 module.exports = {
   VER: VER, TYPE: TYPE, STATUS: STATUS, FLAG: FLAG, PREF: PREF,
-  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, encodeSummary: encodeSummary, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
+  encodeStops: encodeStops, encodeBoard: encodeBoard, decodeBoard: decodeBoard, encodeVehicle: encodeVehicle, encodeSummary: encodeSummary, encodeTrip: encodeTrip, utf8Len: utf8Len, VEHICLE_BUDGET: VEHICLE_BUDGET
 };

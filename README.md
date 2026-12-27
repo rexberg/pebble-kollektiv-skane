@@ -73,7 +73,8 @@ With *Show the last departure* on (phone settings, default on), the board starts
 
 Each stop in the list previews its **last departure** (grey, e.g. `8 3m ago`) and the **next two** (`5 2 min`, `8 7 min`), after the stop's line and direction filters, skipping cancelled departures. The list refreshes this every 60 s while it's on screen; countdowns tick locally.
 | Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
-| Details | – | track vehicle (if live), else back | – | back | tap the Vehicle row to track, elsewhere to go back |
+| Details | choose action row (Arrives / Vehicle) | open it (back if none) | – | back | tap an action row; elsewhere to go back |
+| Arrivals | move | set as destination, back to details | refresh | details | tap a stop to set it |
 | Vehicle | Up: whole route · Down: near my stop | show stop names one by one (next stop first), 3 s each | refresh now | details | tap a stop for its name; tap elsewhere to toggle zoom |
 
 Status is never shown by colour alone:
@@ -95,13 +96,15 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 11 REQ_BOARD | watch→phone | stop index |
 | 5 SUMMARY | phone→watch | per stop: `idx` + 3 × `line, mode, predEpoch, flags` (last, next, after next; empty fields if none) |
 | 13 REQ_SUMMARY | watch→phone | – |
+| 6 TRIP | phone→watch | `tripId, status, fetchedAt, baseEpoch` then per stop from mine to the end: `name, dt, flags` (1 live, 2 cancelled, 4 my stop) |
+| 14 REQ_TRIP | watch→phone | `stopIdx, tripId` |
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
 - **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID, 8 = departed (the stop's last departure, sent first).
 - **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available.
 - **Vehicle points:** pixel coordinates in the 200×158 map area, already projected on the phone. Flags: 1 = passed, 2 = my stop, 4 = route end. `state`: 0 approaching, 1 passed, 2 at my stop, 3 not on its way yet (still on its previous trip). `bearing` −1 = unknown. Names drop the city prefix when it matches your stop's city ("Malmö Triangeln" → "Triangeln", but "Lund C" stays). If a long route would exceed 1,800 bytes, the names furthest from your stop are left out first, and the watch shows those as "Stop N".
 - **Stop times (`dt`):** seconds relative to `posTs`. For passed stops it's the trip's live (actual) departure. For stops ahead it's the predicted arrival (departure for your own stop, matching the board), corrected by *drift*: how far the vehicle is ahead of or behind where the trip predicted it would be at the position's timestamp. That keeps ETAs fresh from the 15 s position updates while the trip itself stays cached for 5 min, so no extra API calls.
-- **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops, 8 no vehicle position, 9 no tracking key, 10 phone can't download binary data.
+- **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops, 8 no vehicle position, 9 no tracking key, 10 phone can't download binary data, 11 arrival times unavailable.
 
 A 10-row board is under 1 KB. The watch opens AppMessage with a 2 KB inbox.
 
@@ -109,7 +112,11 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 
 ## Platform notes (verified with SDK 4.44)
 - **Module names:** Alloy watch modules must be listed in `src/embeddedjs/manifest.json`. Under `"*"` they are flattened to basenames, so this project maps them explicitly (`"lib/ui": "./lib/ui"`) to keep relative imports working.
-- **VM memory:** the default XS VM sizes ran out of memory at startup. `src/c/mdbl.c` sets stack 6 KB, slots 40 KB and chunks 28 KB, within the ~122 KB app heap. `pebble build --debug` enables xsbug and memory instrumentation.
+- **VM memory (the main constraint):** of the ~122 KB app heap, ~46 KB goes to the frame buffer and system. Mapping the JS archive at startup needs several KB of C heap on top of the XS VM; a VM of 74 KB made launch fail with `fxMapArchive failed` once the archive reached 43 KB. `src/c/mdbl.c` now uses stack 4 KB, slots 45 KB and chunks 20 KB (69 KB total), from measurements with `kModdableCreationFlagLogInstrumentation`:
+  - ~31 KB of slots are live right after startup (runtime, fonts, UI). Screen modules themselves cost almost nothing.
+  - Peak is the vehicle map. A 57-stop stress route stays at ≤ 41 KB of slots after GC. Map points and trip stops are therefore decoded into parallel typed arrays, not one object per point.
+  - Only the open stop's board is kept decoded, and vehicle and arrival data are dropped when their screens close.
+  - When adding features: re-run that stress walkthrough with instrumentation on, and keep the VM total at about 69 KB.
 - **AppMessage:** opening at maximum size costs 8 KB of heap each way, so the watch requests 2 KB in and 256 B out. `onWritable` fires after every completed write, not only on connect.
 - **Redraws:** several `render.begin()/end()` cycles within one display frame can lose content, so redraws are coalesced over 50 ms.
 - **Buttons:** the Back button supports single click only (no long press). At the root screen the app calls `watch.exit()`.
@@ -122,4 +129,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 - Verified on hardware (2026-12-27): installs on a Pebble Time 2 via the LAN Dev Connection (`pebble install --phone <IP>`) from an Android phone, and runs with live Trafiklab data.
 - Phase 6 (vehicle tracking) is implemented. It's tested with Node tests (geometry on a recorded line 8 trip, feed source, end-to-end phone flow) and in the emulator with a simulated bus in demo mode. Not yet verified on the phone: binary download (`responseType = 'arraybuffer'`) in the Pebble Android app. If it isn't supported, the settings page and watch say "phone app cannot load vehicle data".
 - **Last departure:** the departures API window starts at the current minute, so a bus that just left is no longer in the response. The phone remembers what it has seen per stop (`src/pkjs/history.js`, persisted, forgotten after 90 min) and promotes rows whose time has passed. Only when nothing is remembered does it make one extra request per stop per session, using the API's start-time form `/departures/{id}/{YYYY-MM-DDTHH:mm}` 30 min back. Steady state: one request per stop per minute while the list is open, shared with the board's cache.
+- **Expected arrival:** details shows *Arrives* at your remembered destination (or the end of the line). Selecting it lists the remaining stops with expected arrival times. The live time comes from the Trips endpoint and needs only the normal API key. Selecting a stop remembers it as the destination for that favourite stop, line and direction (watch localStorage); choosing the end of the line clears it. Cost: one trip request when details opens, cached 60 s.
 - Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.

@@ -225,6 +225,48 @@ function sendSummary() {
   });
 }
 
+// A departure on board idx by trip id: current data, else the departed row from history.
+function findDep(idx, tripId) {
+  var cached = lastDeps[idx];
+  if (!cached || !tripId) return null;
+  var dep = cached.all.filter(function (d) { return d.tripId === tripId; })[0];
+  if (!dep) {
+    var l = hist.last(cached.stop.areaId, nowSec());
+    if (l && l.tripId === tripId) dep = l;
+  }
+  return dep || null;
+}
+
+// ---- trip: remaining stops with expected arrival times ----
+function demoTrip(tripId) {
+  if (tripId !== 'demo-8') return null;
+  var t = nowSec(), m = function (min) { return t + Math.round(min * 60); };
+  var names = ['Centralstation', 'Djäknegatan', 'Gustav Adolfs torg', 'Davidshall', 'Triangeln', 'Södervärn',
+               'Möllevångstorget', 'Nobeltorget', 'Lindängen'];
+  return names.map(function (n, i) { return { name: n, t: m(7 + i * 2.5), rt: true, mine: i === 0 }; });
+}
+
+function sendTrip(idx, tripId) {
+  var reply = function (status, stops) {
+    send(P.TYPE.TRIP, P.encodeTrip({ tripId: tripId, status: status, fetchedAt: nowSec(), stops: stops || [] }));
+  };
+  if (isDemo(current())) { var d = demoTrip(tripId); return d ? reply(P.STATUS.OK, d) : reply(P.STATUS.NO_TRIP); }
+  var dep = findDep(idx, tripId);
+  if (!dep || !dep.startDate) return reply(P.STATUS.NO_TRIP);
+  client.trip(tripId, dep.startDate, 60000).then(function (json) {
+    var stops = vehicles.tripStops(json);
+    var my = vehicles.findStop(stops, lastDeps[idx].stop.areaId, { lat: dep.stopLat, lon: dep.stopLon });
+    if (my < 0) return reply(P.STATUS.NO_TRIP);
+    var city = String(stops[my].name || '').split(' ')[0];
+    reply(P.STATUS.OK, stops.slice(my).map(function (s, i) {
+      return { name: vehicles.shortName(s.name, city), t: i === 0 ? s.dep : s.arr, rt: s.rt, cancelled: s.cancelled, mine: i === 0 };
+    }));
+  }).catch(function (e) {
+    console.log('trip failed: ' + (e && e.code) + ' ' + (e && e.message));
+    reply(e && e.code && e.code !== P.STATUS.BAD_DATA ? e.code : P.STATUS.NO_TRIP);
+  });
+}
+
 // ---- vehicle tracking ----
 var MAP_BOX = { w: 200, h: 158, pad: 14 };	// watch map area below the header, above the status bar
 
@@ -254,11 +296,7 @@ function sendVehicle(idx, tripId, zoom) {
   }
   if (!settings.getRtKey(store)) return reply(P.STATUS.NO_RT_KEY);
   var cached = lastDeps[idx];
-  var dep = cached && cached.all.filter(function (d) { return d.tripId === tripId; })[0];
-  if (!dep && cached) {	// the departed row on the board comes from history
-    var l = hist.last(cached.stop.areaId, nowSec());
-    if (l && l.tripId === tripId) dep = l;
-  }
+  var dep = findDep(idx, tripId);
   if (!dep || !dep.startDate) return reply(P.STATUS.NO_VEHICLE);
   Promise.all([vehicleSource.get(), client.trip(tripId, dep.startDate)]).then(function (r) {
     var feed = r[0], veh = feed.byTrip[tripId];
@@ -286,6 +324,10 @@ Pebble.addEventListener('appmessage', function (e) {
   if (type === P.TYPE.REQ_STOPS) sendStops();
   else if (type === P.TYPE.REQ_BOARD) sendBoard(parseInt(p.DATA, 10) || 0);
   else if (type === P.TYPE.REQ_SUMMARY) sendSummary();
+  else if (type === P.TYPE.REQ_TRIP) {
+    var tf = String(p.DATA || '').split('\x1f');
+    sendTrip(parseInt(tf[0], 10) || 0, tf[1] || '');
+  }
   else if (type === P.TYPE.REQ_VEHICLE) {
     var f = String(p.DATA || '').split('\x1f');
     sendVehicle(parseInt(f[0], 10) || 0, f[1] || '', f[2] === '1' ? 1 : 0);

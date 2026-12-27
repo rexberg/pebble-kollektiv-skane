@@ -87,7 +87,8 @@ function tripStops(json) {
     var arr = toEpoch(c.realtimeArrival) || toEpoch(c.scheduledArrival);
     var dep = toEpoch(c.realtimeDeparture) || toEpoch(c.scheduledDeparture);
     return { name: String(s.name || ''), areaId: String(s.area_id || ''), id: String(s.id || ''), lat: +s.lat, lon: +s.lon,
-             arr: arr || dep, dep: dep || arr };
+             arr: arr || dep, dep: dep || arr, rt: !!c.is_realtime,
+             cancelled: !!(c.arrivalCanceled || c.departureCanceled) };
   }).filter(function (s) { return isFinite(s.lat) && isFinite(s.lon) && (s.lat || s.lon); });
 }
 

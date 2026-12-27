@@ -1,10 +1,14 @@
 #include <pebble.h>
 
-// XS VM sizing. The defaults are too small for this app (screens + protocol
-// decoding); the Emery app heap is ~122 KB, so leave headroom for the firmware.
-#define XS_STACK  (6 * 1024)
-#define XS_SLOT   (40 * 1024)
-#define XS_CHUNK  (28 * 1024)
+// XS VM sizing. The Emery app heap is ~122 KB, of which ~46 KB goes to the frame buffer and
+// system, and mapping the JS archive at startup needs several KB of C heap on top of the VM.
+// Measured with LogInstrumentation (2026-12-27): stack peak ~2.6 KB; live chunk 8-14 KB after GC;
+// slots ~31 KB right after startup (runtime, fonts, UI) and ~40 KB on the vehicle map with a
+// 57-stop route, so slots get most of the space. Raising the total starves the C heap
+// ("fxMapArchive failed" at launch). Re-measure when adding features: see README.
+#define XS_STACK  (4 * 1024)
+#define XS_SLOT   (45 * 1024)
+#define XS_CHUNK  (20 * 1024)
 
 int main(void) {
   Window *w = window_create();

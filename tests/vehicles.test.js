@@ -1,5 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+
+// Watch decoders return parallel typed arrays; turn them into objects for assertions.
+const pts = (v) => Array.from({ length: v.n }, (_, i) => ({ x: v.xs[i], y: v.ys[i], flags: v.fl[i], k: v.ks[i], name: v.names[i], t: v.ts[i] }));
+const stopsOf = (t) => Array.from({ length: t.n }, (_, i) => ({ name: t.names[i], t: t.ts[i], rt: !!(t.fl[i] & 1), cancelled: !!(t.fl[i] & 2), mine: !!(t.fl[i] & 4) }));
 const V = require('../src/pkjs/vehicles');
 const P = require('../src/pkjs/protocol');
 const { STATUS } = P;
@@ -67,12 +71,12 @@ test('vehicle message round trip with watch decoder, under 2 KB', async () => {
   assert.equal(d.bearing, 181);
   assert.equal(d.stopsAway, 5);
   assert.equal(d.myName, 'Djäknegatan');
-  assert.equal(d.points.length, 23);
-  assert.deepEqual(d.points.slice(0, 2).map((q) => [q.k, q.name]), [[0, 'Fullriggaren'], [1, 'Scaniabadet']]);
-  assert.ok(d.points.every((q) => q.name), 'all 23 names fit');
+  assert.equal(pts(d).length, 23);
+  assert.deepEqual(pts(d).slice(0, 2).map((q) => [q.k, q.name]), [[0, 'Fullriggaren'], [1, 'Scaniabadet']]);
+  assert.ok(pts(d).every((q) => q.name), 'all 23 names fit');
   const e = W.decodeVehicle(P.encodeVehicle({ tripId: 'x', status: STATUS.NO_VEHICLE }));
   assert.equal(e.status, STATUS.NO_VEHICLE);
-  assert.equal(e.points.length, 0);
+  assert.equal(pts(e).length, 0);
 });
 
 test('vehicle source: caching, binary check, errors, backoff', async () => {
@@ -132,8 +136,8 @@ test('long routes: names dropped furthest from my stop first, message within bud
   const data = P.encodeVehicle({ tripId: 'long', status: 0, zoom: 1, t });
   assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET, `${Buffer.byteLength(data)} bytes`);
   const d = W.decodeVehicle(data);
-  assert.equal(d.points.length, 60);
-  const named = d.points.filter((q) => q.name).map((q) => q.k);
+  assert.equal(pts(d).length, 60);
+  const named = pts(d).filter((q) => q.name).map((q) => q.k);
   assert.ok(named.length > 15 && named.length < 60, `${named.length} named`);
   assert.ok(named.includes(30) && named.includes(29) && named.includes(31), 'stops near mine keep names');
   assert.ok(!named.includes(0) && !named.includes(59), 'far ends dropped first');
@@ -160,7 +164,7 @@ test('stop times: passed = actual departure, ahead = prediction shifted by live 
 
   const data = P.encodeVehicle({ tripId: 'x', status: 0, posTs: expected + 120, zoom: 1, t: late });
   const d = W.decodeVehicle(data);
-  assert.equal(d.points.find((q) => q.k === 3).t, stops[3].arr + 120, 'absolute time restored on watch');
-  assert.equal(d.points.find((q) => q.k === 1).t, stops[1].dep);
+  assert.equal(pts(d).find((q) => q.k === 3).t, stops[3].arr + 120, 'absolute time restored on watch');
+  assert.equal(pts(d).find((q) => q.k === 1).t, stops[1].dep);
   assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET);
 });

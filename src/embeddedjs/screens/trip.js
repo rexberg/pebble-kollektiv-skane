@@ -1,0 +1,95 @@
+// Screen: the rest of a trip from my stop with expected arrival times. Select a stop to make it
+// the destination for this stop + line + direction ("Arrives Triangeln 11:52" in details).
+import { header, centered } from "../lib/ui";
+import { STATUS, STATUS_TEXT, TRIP_STOP } from "../lib/protocol";
+import { nowSec, clock, fit } from "../lib/format";
+import * as cache from "../lib/cache";
+
+const TOP = 48, ROW = 34, REFRESH_MS = 60000;
+
+export default function tripScreen(app, stopIdx, d) {
+	let sel = -1, scroll = 0, refreshTimer, tickTimer;
+	const visible = Math.floor((app.ui.H - TOP) / ROW);
+	const stopName = () => app.state.boards[stopIdx]?.stopName ?? app.state.stops[stopIdx] ?? "";
+	const trip = () => (app.state.trip?.tripId === d.tripId ? app.state.trip : null);
+	const request = () => app.requestTrip(stopIdx, d.tripId);
+
+	function when(t, now) {
+		if (!t) return "";
+		const min = Math.round((t - now) / 60);
+		if (min < 0) return "passed";
+		if (min < 1) return "now";
+		return min < 60 ? "in " + min + " min" : "";
+	}
+
+	function choose(t, i) {
+		// Choosing my own stop (first row) or the end of the line clears the remembered destination.
+		cache.saveDest(stopName(), d, i === 0 || i === t.n - 1 ? "" : t.names[i]);
+		app.pop();
+	}
+
+	return {
+		name: "trip",
+		onEnter() {
+			request();
+			refreshTimer = setInterval(request, REFRESH_MS);
+			tickTimer = setInterval(() => app.redraw(), 10000);
+		},
+		onExit() {
+			clearInterval(refreshTimer);
+			clearInterval(tickTimer);
+		},
+		onReconnect: request,
+		draw() {
+			const { ui } = app;
+			const { render, W, H, fonts, colors } = ui;
+			const t = trip(), now = nowSec();
+			render.fillRectangle(colors.bg, 0, 0, W, H);
+			let sub = "Expected arrivals - Select: destination", subBg;
+			if (t && t.status !== STATUS.OK) { sub = STATUS_TEXT[t.status] ?? "Error"; subBg = colors.stale; }
+			header(ui, d.line + "  " + d.dest.replace(/ via .*$/i, ""), sub, subBg);
+			if (!t) { centered(ui, ["Loading stops..."], 100); return; }
+			const n = t.n;
+			if (!n) { centered(ui, ["No stop list for", "this trip"], 90); return; }
+			const want = cache.loadDest(stopName(), d);
+			const wi = want ? t.names.indexOf(want, 1) : -1;
+			const destIdx = wi > 0 ? wi : n - 1;
+			if (sel < 0) sel = wi > 0 ? wi : Math.min(1, n - 1);	// start on the destination, else the next stop
+			sel = Math.max(0, Math.min(sel, n - 1));
+			if (sel < scroll) scroll = sel;
+			if (sel >= scroll + visible) scroll = sel - visible + 1;
+			for (let i = 0; i < visible && scroll + i < n; i++) {
+				const k = scroll + i, y = TOP + i * ROW, f = t.fl[k], ts = t.ts[k];
+				const mine = f & TRIP_STOP.MINE, cancelled = f & TRIP_STOP.CANCELLED, isDest = k === destIdx && !mine;
+				if (k === sel) render.fillRectangle(colors.select, 0, y, W, ROW);
+				const time = ts ? (f & TRIP_STOP.RT ? "" : "~") + clock(ts) : "--:--";
+				const tw = render.getTextWidth(time, fonts.row);
+				const c = cancelled ? colors.muted : colors.fg;
+				render.drawText(time, fonts.row, c, W - 6 - tw, y + 1);
+				render.drawText(fit(render, t.names[k], fonts.row, W - 16 - tw), fonts.row, c, 6, y - 1);
+				let small = mine ? "Your stop - departs " + (when(ts, now) || clock(ts)) : when(ts, now);
+				let smallColor = colors.muted;
+				if (cancelled) { small = "Cancelled"; smallColor = colors.cancel; }
+				else if (isDest) { small = "Destination" + (small ? " - " + small : ""); smallColor = colors.header; }
+				if (small) render.drawText(fit(render, small, fonts.smallBold, W - 16 - tw), fonts.smallBold, smallColor, 6, y + 17);
+				if (isDest) render.fillRectangle(colors.header, 0, y + 2, 3, ROW - 4);	// marker bar
+				render.fillRectangle(colors.line, 0, y + ROW - 1, W, 1);
+			}
+			if (scroll + visible < n) render.fillRectangle(colors.muted, W - 3, H - 6, 3, 6);	// more below
+			this.t = t;
+		},
+		onButton(type, recognizer) {
+			const n = this.t?.n ?? 0;
+			if (type === "up" && n) { sel = Math.max(0, sel - 1); app.redraw(); }
+			else if (type === "down" && n) { sel = Math.min(n - 1, sel + 1); app.redraw(); }
+			else if (type === "select" && recognizer === "long") request();
+			else if (type === "select" && n) choose(this.t, sel);
+			else if (type === "back") app.pop();
+		},
+		onTap(x, y) {
+			if (y < TOP || !this.t) return;
+			const k = scroll + Math.floor((y - TOP) / ROW);
+			if (k < this.t.n) choose(this.t, k);
+		}
+	};
+}

@@ -2,12 +2,13 @@
 import PebbleButton from "pebble/button";
 import Link from "./lib/messaging";
 import * as cache from "./lib/cache";
-import { TYPE, FS_CHAR, decodeStops, decodeBoard, decodeError, decodeVehicle, decodeSummary } from "./lib/protocol";
+import { TYPE, FS_CHAR, decodeStops, decodeBoard, decodeError, decodeVehicle, decodeSummary, decodeTrip } from "./lib/protocol";
 import { createUI } from "./lib/ui";
 import stopsScreen from "./screens/stops";
 import boardScreen from "./screens/board";
 import detailsScreen from "./screens/details";
 import vehicleScreen from "./screens/vehicle";
+import tripScreen from "./screens/trip";
 
 const ui = createUI();
 const stack = [];
@@ -16,7 +17,7 @@ let autoOpened = false;
 const state = {
 	stops: [], stopsLoaded: false, boards: {}, refreshSec: 30,
 	autoOpen: true, showPlatform: true, showDelay: true, demo: false, tracking: false, error: 0,
-	vehicle: null, summary: {}
+	vehicle: null, summary: {}, trip: null
 };
 
 function applyStops(data, fromCache) {
@@ -27,10 +28,6 @@ function applyStops(data, fromCache) {
 	if (changed) {
 		state.boards = {};
 		state.summary = {};
-		s.stops.forEach((name, i) => {
-			const cached = cache.loadBoard(name);
-			if (cached) try { state.boards[i] = decodeBoard(cached); } catch {}
-		});
 		// Stop indices changed: drop back to the root list.
 		while (stack.length > 1) pop();
 	}
@@ -56,6 +53,9 @@ const link = new Link({
 			if (b.rows.length && b.stopName) cache.saveBoard(b.stopName, data);
 			state.error = 0;
 		}
+		else if (type === TYPE.TRIP) {
+			state.trip = decodeTrip(data);
+		}
 		else if (type === TYPE.SUMMARY) {
 			state.summary = decodeSummary(data);
 		}
@@ -79,6 +79,8 @@ const top = () => stack[stack.length - 1];
 
 function push(screen) {
 	top()?.onExit?.();
+	// The map needs the most memory: drop the arrival list meanwhile (details re-requests it on return).
+	if (screen.name === "vehicle") state.trip = null;
 	stack.push(screen);
 	screen.onEnter?.();
 	redraw();
@@ -86,7 +88,11 @@ function push(screen) {
 
 function pop() {
 	if (stack.length <= 1) { watch.exit?.(); return; }
-	stack.pop().onExit?.();
+	const s = stack.pop();
+	s.onExit?.();
+	// Free per-screen data on the watch's tight heap once nothing on the stack needs it.
+	if (s.name === "vehicle") state.vehicle = null;
+	if (s.name === "details") state.trip = null;
 	top()?.onEnter?.();
 	redraw();
 }
@@ -108,11 +114,23 @@ function redraw() {
 
 const app = {
 	ui, state, link, redraw, pop,
-	openBoard(i) { push(boardScreen(app, i)); },
+	openBoard(i) {
+		// Keep only the open stop's board in memory (the slot heap is tight); others stay in localStorage.
+		const keep = state.boards[i];
+		state.boards = {};
+		if (keep) state.boards[i] = keep;
+		else {
+			const cached = state.stops[i] && cache.loadBoard(state.stops[i]);
+			if (cached) try { state.boards[i] = decodeBoard(cached); } catch {}
+		}
+		push(boardScreen(app, i));
+	},
 	openDetails(i, row) { push(detailsScreen(app, i, row)); },
 	openVehicle(i, row) { push(vehicleScreen(app, i, row)); },
 	requestVehicle(i, tripId, zoom) { link.send(TYPE.REQ_VEHICLE, i + FS_CHAR + tripId + FS_CHAR + zoom); },
 	requestBoard(i) { link.send(TYPE.REQ_BOARD, String(i)); },
+	openTrip(i, row) { push(tripScreen(app, i, row)); },
+	requestTrip(i, tripId) { link.send(TYPE.REQ_TRIP, i + FS_CHAR + tripId); },
 	requestSummary() { link.send(TYPE.REQ_SUMMARY, ""); },
 	refreshStops() { link.send(TYPE.REQ_STOPS); }
 };
