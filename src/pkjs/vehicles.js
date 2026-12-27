@@ -129,8 +129,11 @@ var FLAG = { PASSED: 1, MINE: 2, END: 4 };
 
 // stops: tripStops(); myIdx: index of user's stop; veh: {lat, lon, bearing, ts}
 // zoom: 0 = near (vehicle + my stop + 1 stop margin), 1 = whole route
-// box: {w, h, pad} in watch pixels. Returns everything the watch needs to draw.
-function track(stops, myIdx, veh, zoom, box) {
+// box: {w, h, pad} in watch pixels. opts.departsIn: seconds until the predicted departure from
+// my stop (negative once due). Big stations put stands 100-250 m from the stop coordinate, so time
+// decides "at stop" vs "passed" near the stop. Returns everything the watch needs to draw.
+function track(stops, myIdx, veh, zoom, box, opts) {
+  var departsIn = opts && isFinite(opts.departsIn) ? opts.departsIn : null;
   var n = stops.length;
   var proj = projector(veh.lat);
   var pts = stops.map(function (s) { return proj(s.lat, s.lon); });
@@ -139,13 +142,16 @@ function track(stops, myIdx, veh, zoom, box) {
   var p = loc.p;
   if (myIdx < 0 || myIdx >= n) myIdx = n - 1;
 
-  var atStop = dist(vp, pts[myIdx]) < 60;
-  var passed = !atStop && p > myIdx;
+  var dMine = dist(vp, pts[myIdx]);
+  var atStop = dMine < 100 || (departsIn !== null && departsIn > -20 && dMine < 300);
+  // Seemingly past my stop long before departure: still finishing its previous trip / layover.
+  var waiting = !atStop && p > myIdx && departsIn !== null && departsIn > 120;
+  var passed = !atStop && !waiting && p > myIdx;
   // Stops still ahead up to and including mine; 0 = at my stop, -1 = already passed.
   var stopsAway = passed ? -1 : 0;
-  if (!atStop && !passed) for (var k = 0; k <= myIdx; k++) if (k > p + 1e-6) stopsAway++;
+  if (!atStop && !passed && !waiting) for (var k = 0; k <= myIdx; k++) if (k > p + 1e-6) stopsAway++;
   var meters = 0;
-  if (!passed && !atStop) {
+  if (!passed && !atStop && !waiting) {
     var seg = Math.floor(p), frac = p - seg;
     if (seg < n - 1) meters += (1 - frac) * dist(pts[seg], pts[seg + 1]);
     for (var j = seg + 1; j < myIdx; j++) meters += dist(pts[j], pts[j + 1]);
@@ -183,7 +189,7 @@ function track(stops, myIdx, veh, zoom, box) {
   return {
     points: points, vx: v.x, vy: v.y,
     bearing: isFinite(veh.bearing) ? Math.round(veh.bearing) : -1,
-    stopsAway: stopsAway, meters: Math.round(meters), passed: passed, atStop: atStop,
+    stopsAway: stopsAway, meters: Math.round(meters), passed: passed, atStop: atStop, waiting: waiting,
     nextName: stops[next] ? stops[next].name : '', myName: stops[myIdx] ? stops[myIdx].name : '',
     offRoute: Math.round(loc.off)
   };

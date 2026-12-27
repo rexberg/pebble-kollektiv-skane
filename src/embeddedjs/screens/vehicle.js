@@ -82,6 +82,7 @@ export default function vehicleScreen(app, stopIdx, d) {
 		else {
 			if (v.atStop) top = "At your stop";
 			else if (v.passed) top = "Passed your stop";
+			else if (v.waiting) top = "Not on its way yet";
 			else top = (v.stopsAway === 1 ? "Next stop is yours" : v.stopsAway + " stops away") + " - " + distanceText(v.meters);
 			const age = now - v.posTs;
 			if (age > 90) { bottom = "Position " + ageText(age).replace(" ago", " old"); bottomColor = colors.late; }

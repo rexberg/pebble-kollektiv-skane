@@ -102,3 +102,15 @@ test('vehicle source: caching, binary check, errors, backoff', async () => {
   const nokey = V.createVehicleSource({ getKey: () => '', http: () => { throw new Error('should not fetch'); } });
   await assert.rejects(nokey.get(), (e) => e.code === STATUS.NO_RT_KEY);
 });
+
+test('departure time disambiguates big stations: at stand vs passed vs previous trip', () => {
+  // ~180 m past Malmö C along the route: geometry alone says "passed".
+  const veh = { ...mid(stops[6], stops[7], 0.4), ts: 1 };
+  assert.equal(V.track(stops, 6, veh, 0, BOX).passed, true);
+  assert.equal(V.track(stops, 6, veh, 0, BOX, { departsIn: 80 }).atStop, true, 'still at its stand before departure');
+  assert.equal(V.track(stops, 6, veh, 0, BOX, { departsIn: -60 }).passed, true, 'left a minute ago');
+  const far = { ...mid(stops[9], stops[10], 0.5), ts: 1 };
+  const w = V.track(stops, 6, far, 0, BOX, { departsIn: 600 });
+  assert.equal(w.waiting, true, 'far past the stop 10 min before departure: previous trip');
+  assert.equal(w.passed, false);
+});

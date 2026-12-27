@@ -183,7 +183,7 @@ function sendVehicle(idx, tripId, zoom) {
     var stops = vehicles.tripStops(r[1]);
     if (stops.length < 2) return reply(P.STATUS.NO_VEHICLE);
     var my = vehicles.findStop(stops, cached.stop.areaId, { lat: dep.stopLat, lon: dep.stopLon });
-    var t = vehicles.track(stops, my, veh, zoom, MAP_BOX);
+    var t = vehicles.track(stops, my, veh, zoom, MAP_BOX, { departsIn: dep.pred - nowSec() });
     reply(P.STATUS.OK, { posTs: veh.ts, fetchedAt: Math.floor(feed.at / 1000), t: t });
   }).catch(function (e) {
     console.log('vehicle failed: ' + (e && e.code) + ' ' + (e && e.message));

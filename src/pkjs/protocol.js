@@ -69,7 +69,7 @@ function decodeBoard(data) {
 function encodeVehicle(v) {
   var t = v.t || { points: [], vx: 0, vy: 0, bearing: -1, stopsAway: 0, meters: 0, passed: false, atStop: false, nextName: '', myName: '' };
   var out = [rec([v.tripId, v.status || 0, v.posTs || 0, v.fetchedAt || 0, v.zoom || 0,
-    t.vx, t.vy, t.bearing, t.stopsAway, t.meters, t.passed ? 1 : t.atStop ? 2 : 0, t.nextName, t.myName])];
+    t.vx, t.vy, t.bearing, t.stopsAway, t.meters, t.passed ? 1 : t.atStop ? 2 : t.waiting ? 3 : 0, t.nextName, t.myName])];
   t.points.forEach(function (q) { out.push(rec([q.x, q.y, q.flags])); });
   return out.join(RS);
 }

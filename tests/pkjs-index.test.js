@@ -12,14 +12,14 @@ const FIXED_NOW = stockholmToEpoch('2026-12-27T10:00:00') * 1000;
 Date.now = () => FIXED_NOW;
 
 // GTFS-RT feed with one vehicle on trip '1002' (bus 8 in the synthetic departures),
-// placed between Anna Lindhs plats and Malmö C on the recorded line 8 trip.
+// placed between Skeppsgatan and Anna Lindhs plats (~650 m before Malmö C) on the recorded line 8 trip.
 const vehicleFeed = (() => {
   const varint = (n) => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; };
   const key = (f, w) => varint(f * 8 + w);
   const str = (f, x) => { const b = [...Buffer.from(x)]; return [...key(f, 2), ...varint(b.length), ...b]; };
   const msg = (f, body) => [...key(f, 2), ...varint(body.length), ...body];
   const flt = (f, x) => { const b = Buffer.alloc(4); b.writeFloatLE(x); return [...key(f, 5), ...b]; };
-  const pos = msg(2, [...flt(1, 55.6078), ...flt(2, 12.9985), ...flt(3, 120)]);
+  const pos = msg(2, [...flt(1, 55.6080), ...flt(2, 12.9900), ...flt(3, 120)]);
   const vp = [...msg(1, str(1, '1002')), ...pos, ...key(5, 0), ...varint(1798365895), ...msg(8, str(1, 'veh-1'))];
   return Uint8Array.from([...msg(1, [...key(3, 0), ...varint(1798365896)]), ...msg(2, [...str(1, 'e1'), ...msg(4, vp)])]);
 })();
@@ -170,7 +170,8 @@ test('vehicle tracking: board -> REQ_VEHICLE -> VEHICLE with route and position'
   const v = lastVehicle();
   assert.equal(v.status, P.STATUS.OK);
   assert.equal(v.myName, 'Malmö Centralstation');
-  assert.equal(v.stopsAway, 1);
+  assert.equal(v.stopsAway, 2);	// Anna Lindhs plats, then Malmö C
+  assert.ok(v.meters > 400 && v.meters < 1000, `meters ${v.meters}`);
   assert.equal(v.bearing, 120);
   assert.ok(v.points.length >= 3 && v.points.some((q) => q.flags & W.POINT.MINE));
   assert.ok(h.requests.some((u) => u.includes('/trips/1002/2026-12-27') || u.includes('/trips/1002/')), 'trip details fetched');
