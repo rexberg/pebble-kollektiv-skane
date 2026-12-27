@@ -8,6 +8,12 @@ const stopsOf = (t) => Array.from({ length: t.n }, (_, i) => ({ name: t.names[i]
 const fixture = JSON.stringify(require('./fixtures/departures-synthetic.json'));
 const P = require('../src/pkjs/protocol');
 const tripFixture = JSON.stringify(require('./fixtures/trip-line8-live.json'));
+// Arrivals at Triangeln for the synthetic departures: line 8 (trip 1002, dep 10:08) arrives 10:17;
+// line 6 (trip 1001) arrives before it departs Malmö C (other direction); the rest don't go there.
+const arrivalsFixture = JSON.stringify({ arrivals: [
+  { trip: { trip_id: '1002' }, scheduled: '2026-12-27T10:17:00', realtime: '2026-12-27T10:18:00', is_realtime: true, canceled: false },
+  { trip: { trip_id: '1001' }, scheduled: '2026-12-27T09:50:00', realtime: null, is_realtime: false, canceled: false }
+] });
 const { stockholmToEpoch } = require('../src/pkjs/time');
 
 // Pin the clock to the fixtures' time so their departures are still in the future.
@@ -49,7 +55,8 @@ function harness() {
         }
         this.responseText = this.url.includes('/stops/name/')
           ? JSON.stringify({ stop_groups: [{ id: '740000003', name: 'Malmö C', transport_modes: ['BUS'], area_type: 'META_STOP' }] })
-          : this.url.includes('/trips/') ? tripFixture : fixture;
+          : this.url.includes('/trips/') ? tripFixture
+          : this.url.includes('/arrivals/') ? arrivalsFixture : fixture;
         this.onload();
       });
     }
@@ -70,8 +77,11 @@ test('first run: demo stops and demo board', async () => {
   h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
   await h.tick();
   const b = P.decodeBoard(h.sent.at(-1).DATA);
-  assert.equal(b.stopName, 'Malmö C');
-  assert.ok(b.rows.length > 0);
+  assert.equal(b.stopName, 'Malmö C → Triangeln', 'demo starts with a trip');
+  assert.ok(b.rows.length > 0 && b.rows.every((r) => r.arr > r.pred), 'trip rows carry arrival times');
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '1' } });
+  await h.tick();
+  assert.equal(P.decodeBoard(h.sent.at(-1).DATA).stopName, 'Malmö C');
   assert.equal(h.requests.length, 0, 'demo makes no network requests');
 });
 
@@ -234,7 +244,7 @@ test('stops summary in demo mode', async () => {
   h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_SUMMARY, DATA: '' } });
   await h.tick();
   const s = W.decodeSummary(h.sent.filter((m) => m.TYPE === P.TYPE.SUMMARY).at(-1).DATA);
-  assert.equal(Object.keys(s).length, 2);
+  assert.equal(Object.keys(s).length, 3, 'demo trip + two stops');
   assert.ok(s[0].last && s[0].next.length === 2);
   assert.equal(h.requests.length, 0, 'no network in demo');
 });
@@ -323,4 +333,37 @@ test('trip arrivals: other favourite stops on the route are flagged (default des
   const favs = [];
   for (let i = 0; i < t.n; i++) if (t.fl[i] & W.TRIP_STOP.FAV) favs.push(t.names[i]);
   assert.deepEqual(favs, ['Triangeln'], 'only Triangeln; my own stop is never flagged');
+});
+
+test('trip entry: board shows only departures reaching the destination, with arrival; listed first', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  const C = { areaId: '740000003', name: 'Malmö C' }, T = { areaId: '740001587', name: 'Malmö Triangeln' };
+  await h.config({ op: 'save', apiKey: 'k', rtKey: 'rt', settings: { stops: [C, T], trips: [{ from: C, to: T }], showLast: false } });
+  await h.tick();
+  const st = W.decodeStops(h.sent.filter((m) => m.TYPE === P.TYPE.STOPS).at(-1).DATA);
+  assert.deepEqual(st.stops, ['Malmö C → Triangeln', 'Malmö C', 'Malmö Triangeln']);
+  assert.equal(st.trips, true, 'watch titles the list "Trips"');
+
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+  await h.tick();
+  const b = W.decodeBoard(h.sent.filter((m) => m.TYPE === P.TYPE.BOARD).at(-1).DATA);
+  assert.equal(b.stopName, 'Malmö C → Triangeln');
+  assert.deepEqual(b.rows.map((r) => [r.line, r.tripId]), [['8', '1002']], 'only line 8 gets there');
+  assert.equal(b.rows[0].arr, stockholmToEpoch('2026-12-27T10:18:00'));
+  assert.ok(h.requests.some((u) => u.includes('/arrivals/740001587?')), 'arrivals at the destination');
+  assert.ok(h.requests.some((u) => u.includes('/arrivals/740001587/')), 'plus the later window');
+
+  // Arrivals list for this trip: only the trip destination is the default (favourite) destination.
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_TRIP, DATA: '0\x1f1002' } });
+  await h.tick();
+  const t = W.decodeTrip(h.sent.filter((m) => m.TYPE === P.TYPE.TRIP).at(-1).DATA);
+  const favs = [];
+  for (let i = 0; i < t.n; i++) if (t.fl[i] & W.TRIP_STOP.FAV) favs.push(t.names[i]);
+  assert.deepEqual(favs, ['Triangeln']);
+
+  // Stop entry (index 1) still shows every departure.
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '1' } });
+  await h.tick();
+  assert.ok(W.decodeBoard(h.sent.filter((m) => m.TYPE === P.TYPE.BOARD).at(-1).DATA).rows.length > 1);
 });

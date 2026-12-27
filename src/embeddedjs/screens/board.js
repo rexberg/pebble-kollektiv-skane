@@ -42,7 +42,7 @@ export default function boardScreen(app, stopIdx) {
 		render.drawText(lt, lf, colors.badgeFg, 4 + ((BADGE_W - render.getTextWidth(lt, lf)) >> 1), y + 4 + ((ROW - 8 - lf.height) >> 1));
 		const x = BADGE_W + 10, maxW = W - x - RIGHT_W;
 		render.drawText(fit(render, d.dest.replace(/ via .*$/i, ""), fonts.row, maxW), fonts.row, colors.muted, x, y - 1);
-		render.drawText("Departed " + clock(d.pred), fonts.smallBold, colors.muted, x, y + 18);
+		render.drawText(fit(render, "Departed " + clock(d.pred) + (d.arr ? "  Arr " + clock(d.arr) : ""), fonts.smallBold, maxW), fonts.smallBold, colors.muted, x, y + 18);
 		const min = Math.round((now - d.pred) / 60);
 		const big = min < 1 ? "Left" : String(min), small = min < 1 ? "just now" : "min ago";
 		const bw = render.getTextWidth(big, fonts.title), sw = render.getTextWidth(small, fonts.small);
@@ -72,9 +72,13 @@ export default function boardScreen(app, stopIdx) {
 
 		// Status line: never colour-only. Cancelled / +delay / ~ scheduled, plus platform.
 		let status = "", sc = colors.muted;
+		if (d.arr && !d.cancelled) { status = "Arr " + clock(d.arr); sc = colors.fg; }	// trip boards: arrival at the destination
 		if (d.cancelled) { status = "Cancelled"; sc = colors.cancel; }
-		else if (!d.rt) status = "~ scheduled";
-		else if (showDelay && Math.abs(d.delay) >= 60) { status = delayText(d.delay); sc = d.delay > 0 ? colors.late : colors.ok; }
+		else if (!d.rt) status += d.arr ? " ~ sched" : "~ scheduled";
+		else if (showDelay && Math.abs(d.delay) >= 60) {
+			status += (status ? " " : "") + delayText(d.delay);
+			if (!d.arr) sc = d.delay > 0 ? colors.late : colors.ok;
+		}
 		if (showPlatform && d.platform) status += (status ? "  " : "") + "Pl " + d.platform;
 		if (status) render.drawText(fit(render, status, fonts.smallBold, maxW), fonts.smallBold, sc, x, y + 18);
 

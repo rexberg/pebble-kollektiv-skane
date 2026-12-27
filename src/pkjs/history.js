@@ -10,7 +10,7 @@ function keyOf(d) { return d.tripId || (d.line + '|' + d.sched); }
 function slim(d) {
   return { line: d.line, lineId: d.lineId || '', mode: d.mode, dest: d.dest, sched: d.sched, pred: d.pred,
            delay: d.delay || 0, platform: d.platform || '', num: d.num || '', rt: !!d.rt, cancelled: !!d.cancelled,
-           tripId: d.tripId || '', startDate: d.startDate || '', stopLat: d.stopLat, stopLon: d.stopLon };
+           tripId: d.tripId || '', startDate: d.startDate || '', stopLat: d.stopLat, stopLon: d.stopLon, arr: d.arr || 0 };
 }
 
 function createHistory(store) {

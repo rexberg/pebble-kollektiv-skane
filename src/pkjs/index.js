@@ -5,6 +5,7 @@ var deps = require('./departures');
 var trafiklab = require('./trafiklab');
 var vehicles = require('./vehicles');
 var history = require('./history');
+var trips = require('./trips');
 var epochToStockholm = require('./time').epochToStockholm;
 
 var store = localStorage;
@@ -76,18 +77,24 @@ function current() { return settings.load(store); }
 
 function isDemo(s) { return s.demo && !settings.getApiKey(store); }
 
-function demoStops() { return [{ name: 'Malmö C' }, { name: 'Triangeln' }]; }
+// What the watch lists: trips first, then stops (settings.entries). Demo: one trip + two stops.
+function demoEntries() {
+  return [{ kind: 'trip', name: 'Malmö C → Triangeln', key: 'demo-trip' }, { kind: 'stop', name: 'Malmö C', key: 'demo-a' },
+          { kind: 'stop', name: 'Triangeln', key: 'demo-b' }];
+}
+function currentEntries(s) { return isDemo(s) ? demoEntries() : settings.entries(s); }
 
 function sendStops() {
   var s = current();
-  var stops = isDemo(s) ? demoStops() : settings.enabledStops(s);
+  var list = currentEntries(s);
+  var trips = list.some(function (e) { return e.kind === 'trip'; });
   var flags = (s.autoOpenFirst ? P.PREF.AUTO_OPEN : 0) | (s.showPlatform ? P.PREF.SHOW_PLATFORM : 0) |
               (s.showDelay ? P.PREF.SHOW_DELAY : 0) | (isDemo(s) ? P.PREF.DEMO : 0) |
-              (isDemo(s) || settings.getRtKey(store) ? P.PREF.TRACKING : 0);
-  send(P.TYPE.STOPS, P.encodeStops({ refreshSec: s.refreshSec, flags: flags }, stops));
+              (isDemo(s) || settings.getRtKey(store) ? P.PREF.TRACKING : 0) | (trips ? P.PREF.TRIPS : 0);
+  send(P.TYPE.STOPS, P.encodeStops({ refreshSec: s.refreshSec, flags: flags }, list));
   if (!isDemo(s)) {
     if (!settings.getApiKey(store)) sendError(P.STATUS.NO_KEY);
-    else if (!stops.length) sendError(P.STATUS.NO_STOPS);
+    else if (!list.length) sendError(P.STATUS.NO_STOPS);
   }
 }
 
@@ -100,118 +107,136 @@ function nowSec() { return Math.floor(Date.now() / 1000); }
 function demoBoard(idx) {
   var t = nowSec();
   var m = function (min) { return t + Math.round(min * 60); };
-  var rows = idx === 0 ? [
-    { line: '5', dest: 'Västra hamnen', sched: m(2), pred: m(2), delay: 0, platform: 'D', rt: true, mode: 'B' },
-    { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B', tripId: 'demo-8' },
-    { line: 'SE8', dest: 'Sjöbo', sched: m(9), pred: m(9), delay: 0, platform: 'H', rt: true, cancelled: true, mode: 'B' },
-    { line: 'Påg', dest: 'Helsingborgs central', sched: m(12), pred: m(12), delay: 0, platform: '', rt: false, mode: 'T', num: '1510' },
-    { line: 'Øtåg', dest: 'Østerport', sched: m(21), pred: m(22.5), delay: 90, platform: '1b', rt: true, mode: 'T', num: '804' },
-    { line: '2', dest: 'Kastanjegården via Gustav Adolfs torg', sched: m(75), pred: m(75), delay: 0, platform: 'C', rt: true, mode: 'B' }
-  ] : [
-    { line: '5', dest: 'Stenkällan', sched: m(1), pred: m(1), delay: 0, platform: 'B', rt: true, mode: 'B' },
-    { line: 'Øtåg', dest: 'Karlskrona', sched: m(6), pred: m(11), delay: 300, platform: '2', rt: true, mode: 'T', num: '802' }
-  ];
-  if (current().showLast) rows.unshift(idx === 0
-    ? { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(-4), pred: m(-3), delay: 60, platform: 'C', rt: true, mode: 'B', departed: true }
-    : { line: 'Påg', dest: 'Malmö C', sched: m(-11), pred: m(-11), delay: 0, platform: '1', rt: false, mode: 'T', num: '1077', departed: true });
-  return { stopIdx: idx, stopName: demoStops()[idx] ? demoStops()[idx].name : '?', fetchedAt: t, status: 0, rows: rows };
+  var rows, last;
+  if (idx === 0) {	// trip Malmö C -> Triangeln: only departures that get there, with arrival
+    rows = [
+      { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B', tripId: 'demo-8', arr: m(17) },
+      { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(19), pred: m(19), delay: 0, platform: 'C', rt: true, mode: 'B', arr: m(29) },
+      { line: 'Påg', dest: 'Helsingborgs central', sched: m(12), pred: m(12), delay: 0, platform: '', rt: false, mode: 'T', num: '1510', arr: m(15) }
+    ].sort(function (a, b) { return a.pred - b.pred; });
+    last = { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(-4), pred: m(-3), delay: 60, platform: 'C', rt: true, mode: 'B', departed: true, arr: m(7) };
+  } else if (idx === 1) {
+    rows = [
+      { line: '5', dest: 'Västra hamnen', sched: m(2), pred: m(2), delay: 0, platform: 'D', rt: true, mode: 'B' },
+      { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(4), pred: m(7), delay: 180, platform: 'C', rt: true, mode: 'B', tripId: 'demo-8' },
+      { line: 'SE8', dest: 'Sjöbo', sched: m(9), pred: m(9), delay: 0, platform: 'H', rt: true, cancelled: true, mode: 'B' },
+      { line: 'Påg', dest: 'Helsingborgs central', sched: m(12), pred: m(12), delay: 0, platform: '', rt: false, mode: 'T', num: '1510' },
+      { line: 'Øtåg', dest: 'Østerport', sched: m(21), pred: m(22.5), delay: 90, platform: '1b', rt: true, mode: 'T', num: '804' },
+      { line: '2', dest: 'Kastanjegården via Gustav Adolfs torg', sched: m(75), pred: m(75), delay: 0, platform: 'C', rt: true, mode: 'B' }
+    ];
+    last = { line: '8', dest: 'Lindängen via Gustav Adolfs torg', sched: m(-4), pred: m(-3), delay: 60, platform: 'C', rt: true, mode: 'B', departed: true };
+  } else {
+    rows = [
+      { line: '5', dest: 'Stenkällan', sched: m(1), pred: m(1), delay: 0, platform: 'B', rt: true, mode: 'B' },
+      { line: 'Øtåg', dest: 'Karlskrona', sched: m(6), pred: m(11), delay: 300, platform: '2', rt: true, mode: 'T', num: '802' }
+    ];
+    last = { line: 'Påg', dest: 'Malmö C', sched: m(-11), pred: m(-11), delay: 0, platform: '1', rt: false, mode: 'T', num: '1077', departed: true };
+  }
+  if (current().showLast) rows.unshift(last);
+  var e = demoEntries()[idx];
+  return { stopIdx: idx, stopName: e ? e.name : '?', fetchedAt: t, status: 0, rows: rows };
 }
 
-// Last normalized departures per board, so a vehicle request can find its trip's start date.
+// Last normalized departures per watch entry, so detail/vehicle/trip requests can find a departure.
 var lastDeps = {};
 var hist = history.createHistory(store);
 
-// Feed the last-departure memory with everything we fetch for a stop (after its line filters).
-function remember(stop, all, s) {
+// Feed the last-departure memory with everything fetched for an entry (after its line filters).
+function remember(entry, all, s) {
   var now = nowSec();
-  hist.update(stop.areaId, deps.select(all, stop, { now: now, from: now - 7200, limit: 50, showNoRt: s.showNoRt }), now);
+  hist.update(entry.key, deps.select(all, entry.stop, { now: now, from: now - 7200, limit: 50, showNoRt: s.showNoRt }), now);
 }
 
-function boardFrom(idx, stop, json, fetchedAt, status, s) {
-  var all = deps.normalize(json);
-  lastDeps[idx] = { stop: stop, all: all };
-  remember(stop, all, s);
+// An entry's departures: a stop's, or for a trip those at the origin that reach the destination
+// (with their arrival there). The trip's second arrivals window (45 min ahead, cached 5 min) catches
+// departures in the second half of the hour; the key moves in 5-min steps so the cache works.
+function entryDeps(entry, fromSec) {
+  var areaId = entry.stop.areaId;
+  var depReq = fromSec ? client.departuresFrom(areaId, epochToStockholm(fromSec)) : client.departures(areaId);
+  if (entry.kind !== 'trip') return depReq.then(deps.normalize);
+  var toId = entry.to.areaId;
+  var later = epochToStockholm(Math.floor((nowSec() + 2700) / 300) * 300);
+  return Promise.all([
+    depReq,
+    fromSec ? client.arrivalsFrom(toId, epochToStockholm(fromSec)) : client.arrivals(toId),
+    client.arrivalsFrom(toId, later).catch(function () { return null; }),
+    fromSec ? client.arrivals(toId).catch(function () { return null; }) : null
+  ]).then(function (r) { return trips.match(deps.normalize(r[0]), [r[1], r[2], r[3]]); });
+}
+
+function boardFrom(idx, entry, all, fetchedAt, status, s) {
+  lastDeps[idx] = { entry: entry, stop: entry.stop, all: all, at: fetchedAt };
+  remember(entry, all, s);
   var now = nowSec();
-  var rows = deps.select(all, stop, { now: now, limit: s.limit, showNoRt: s.showNoRt });
-  var last = s.showLast ? hist.last(stop.areaId, now) : null;
+  var rows = deps.select(all, entry.stop, { now: now, limit: s.limit, showNoRt: s.showNoRt });
+  var last = s.showLast ? hist.last(entry.key, now) : null;
   if (last) {
     var lk = history.keyOf(last);
     rows = rows.filter(function (d) { return history.keyOf(d) !== lk; });	// just left: show it once, as departed
     rows.unshift(Object.assign({}, last, { departed: true }));
   }
-  return { stopIdx: idx, stopName: stop.name, fetchedAt: fetchedAt, status: status, rows: rows };
+  return { stopIdx: idx, stopName: entry.name, fetchedAt: fetchedAt, status: status, rows: rows };
 }
 
 function sendBoard(idx) {
   var s = current();
   if (isDemo(s)) {
-    if (demoStops()[idx]) send(P.TYPE.BOARD, P.encodeBoard(demoBoard(idx)));
+    if (demoEntries()[idx]) send(P.TYPE.BOARD, P.encodeBoard(demoBoard(idx)));
     return;
   }
-  var stop = settings.enabledStops(s)[idx];
-  if (!stop) return sendStops();
-  backfillOnce(stop, s).then(function () { return client.departures(stop.areaId); }).then(function (json) {
-    var c = client.cached(stop.areaId);
-    send(P.TYPE.BOARD, P.encodeBoard(boardFrom(idx, stop, json, Math.floor(c.at / 1000), P.STATUS.OK, s)));
+  var entry = currentEntries(s)[idx];
+  if (!entry) return sendStops();
+  backfillOnce(entry, s).then(function () { return entryDeps(entry); }).then(function (all) {
+    var c = client.cached(entry.stop.areaId);
+    send(P.TYPE.BOARD, P.encodeBoard(boardFrom(idx, entry, all, Math.floor((c ? c.at : Date.now()) / 1000), P.STATUS.OK, s)));
   }, function (err) {
     var code = err.code || P.STATUS.SERVER;
     console.log('departures failed: ' + code + ' ' + err.message);
-    var c = client.cached(stop.areaId);
-    var board;
-    try {
-      board = c ? boardFrom(idx, stop, c.data, Math.floor(c.at / 1000), code, s)
-                : { stopIdx: idx, stopName: stop.name, fetchedAt: 0, status: code, rows: [] };
-    } catch (e) {
-      board = { stopIdx: idx, stopName: stop.name, fetchedAt: 0, status: P.STATUS.BAD_DATA, rows: [] };
-    }
+    var prev = lastDeps[idx];
+    var board = prev && prev.entry.key === entry.key
+      ? boardFrom(idx, entry, prev.all, prev.at, code, s)
+      : { stopIdx: idx, stopName: entry.name, fetchedAt: 0, status: code, rows: [] };
     send(P.TYPE.BOARD, P.encodeBoard(board));
   });
 }
 
-// ---- stops list summary: last departure + next two per stop ----
-var SUMMARY_MAX_STOPS = 8;	// one departures request per stop per minute while the list is open
+// ---- root list summary: last departure + next two per entry ----
+var SUMMARY_MAX_STOPS = 8;	// one refresh per entry per minute while the list is open
 
 function demoSummary() {
   var t = nowSec(), m = function (min) { return t + Math.round(min * 60); };
   return [
-    { idx: 0, last: { line: '8', mode: 'B', pred: m(-3), rt: true }, next: [{ line: '5', mode: 'B', pred: m(2), rt: true }, { line: '8', mode: 'B', pred: m(7), rt: true }] },
-    { idx: 1, last: { line: 'Påg', mode: 'T', pred: m(-11), rt: false }, next: [{ line: '5', mode: 'B', pred: m(1), rt: true }, { line: 'Øtåg', mode: 'T', pred: m(11), rt: true }] }
+    { idx: 0, last: { line: '8', mode: 'B', pred: m(-3), rt: true }, next: [{ line: '8', mode: 'B', pred: m(7), rt: true }, { line: 'Påg', mode: 'T', pred: m(12), rt: false }] },
+    { idx: 1, last: { line: '8', mode: 'B', pred: m(-3), rt: true }, next: [{ line: '5', mode: 'B', pred: m(2), rt: true }, { line: '8', mode: 'B', pred: m(7), rt: true }] },
+    { idx: 2, last: { line: 'Påg', mode: 'T', pred: m(-11), rt: false }, next: [{ line: '5', mode: 'B', pred: m(1), rt: true }, { line: 'Øtåg', mode: 'T', pred: m(11), rt: true }] }
   ];
 }
 
-function summaryFor(idx, stop, all, s) {
+function summaryFor(idx, entry, all, s) {
   var now = nowSec();
-  var last = s.showLast ? hist.last(stop.areaId, now) : null;
-  var lastKey = last && (last.tripId || last.line + '|' + last.sched);
-  var next = deps.select(all, stop, { now: now, limit: 6, showNoRt: s.showNoRt }).filter(function (d) {
-    return !d.cancelled && (d.tripId || d.line + '|' + d.sched) !== lastKey;
+  var last = s.showLast ? hist.last(entry.key, now) : null;
+  var lastKey = last && history.keyOf(last);
+  var next = deps.select(all, entry.stop, { now: now, limit: 6, showNoRt: s.showNoRt }).filter(function (d) {
+    return !d.cancelled && history.keyOf(d) !== lastKey;
   });
   return { idx: idx, last: last, next: next.slice(0, 2) };
 }
 
-// First time this session with nothing remembered: one request starting 30 min back.
-function backfillOnce(stop, s) {
-  if (!s.showLast || !hist.needsBackfill(stop.areaId, nowSec())) return Promise.resolve();
-  return client.departuresFrom(stop.areaId, epochToStockholm(nowSec() - 1800)).then(function (json) {
-    remember(stop, deps.normalize(json), s);
-  }, function (e) { console.log('backfill failed: ' + (e && e.code)); });
+// First time this session with nothing remembered: one fetch starting 30 min back.
+function backfillOnce(entry, s) {
+  if (!s.showLast || !hist.needsBackfill(entry.key, nowSec())) return Promise.resolve();
+  return entryDeps(entry, nowSec() - 1800).then(function (all) { remember(entry, all, s); },
+    function (e) { console.log('backfill failed: ' + (e && e.code)); });
 }
 
-function stopSummary(idx, stop, s) {
-  var fetchAll = function () {
-    return client.departures(stop.areaId).then(function (json) {
-      var all = deps.normalize(json);
-      remember(stop, all, s);
-      return all;
-    });
-  };
-  return backfillOnce(stop, s).then(fetchAll).then(function (all) {
-    return summaryFor(idx, stop, all, s);
+function entrySummary(idx, entry, s) {
+  return backfillOnce(entry, s).then(function () { return entryDeps(entry); }).then(function (all) {
+    lastDeps[idx] = { entry: entry, stop: entry.stop, all: all, at: nowSec() };
+    remember(entry, all, s);
+    return summaryFor(idx, entry, all, s);
   }, function () {
-    var c = client.cached(stop.areaId);	// keep showing what we have (countdowns run on the watch)
-    var all = [];
-    try { all = c ? deps.normalize(c.data) : []; } catch (e) { all = []; }
-    return summaryFor(idx, stop, all, s);
+    var prev = lastDeps[idx];	// keep showing what we have (countdowns run on the watch)
+    return summaryFor(idx, entry, prev && prev.entry.key === entry.key ? prev.all : [], s);
   });
 }
 
@@ -219,9 +244,9 @@ function sendSummary() {
   var s = current();
   if (isDemo(s)) return send(P.TYPE.SUMMARY, P.encodeSummary(demoSummary()));
   if (!settings.getApiKey(store)) return;
-  var stops = settings.enabledStops(s).slice(0, SUMMARY_MAX_STOPS);
-  Promise.all(stops.map(function (stop, idx) { return stopSummary(idx, stop, s); })).then(function (list) {
-    if (list.length) send(P.TYPE.SUMMARY, P.encodeSummary(list));
+  var list = currentEntries(s).slice(0, SUMMARY_MAX_STOPS);
+  Promise.all(list.map(function (entry, idx) { return entrySummary(idx, entry, s); })).then(function (out) {
+    if (out.length) send(P.TYPE.SUMMARY, P.encodeSummary(out));
   });
 }
 
@@ -231,7 +256,7 @@ function findDep(idx, tripId) {
   if (!cached || !tripId) return null;
   var dep = cached.all.filter(function (d) { return d.tripId === tripId; })[0];
   if (!dep) {
-    var l = hist.last(cached.stop.areaId, nowSec());
+    var l = hist.last(cached.entry.key, nowSec());
     if (l && l.tripId === tripId) dep = l;
   }
   return dep || null;
@@ -259,8 +284,10 @@ function sendTrip(idx, tripId) {
     if (my < 0) return reply(P.STATUS.NO_TRIP);
     var city = String(stops[my].name || '').split(' ')[0];
     // Other stops from the settings (e.g. the other end of a commute) become the default destination.
-    var favs = {};
-    current().stops.forEach(function (f) { if (f.areaId) favs[String(f.areaId)] = 1; });
+    // For a trip entry only its destination; for a stop, all the other stops in the settings.
+    var favs = {}, entry = lastDeps[idx].entry;
+    if (entry.kind === 'trip') favs[String(entry.to.areaId)] = 1;
+    else current().stops.forEach(function (f) { if (f.areaId) favs[String(f.areaId)] = 1; });
     reply(P.STATUS.OK, stops.slice(my).map(function (s, i) {
       return { name: vehicles.shortName(s.name, city), t: i === 0 ? s.dep : s.arr, rt: s.rt, cancelled: s.cancelled,
                mine: i === 0, fav: i > 0 && !!favs[s.areaId] };

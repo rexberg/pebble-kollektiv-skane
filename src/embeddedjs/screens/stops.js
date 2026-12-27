@@ -80,7 +80,7 @@ export default function stopsScreen(app) {
 			if (state.demo) { sub = "DEMO DATA - add API key on phone"; subBg = colors.demo; }
 			else if (state.error) { sub = STATUS_TEXT[state.error] ?? "Error"; subBg = colors.stale; }
 			else if (!app.link.connected) { sub = "Phone not connected"; subBg = colors.stale; }
-			header(ui, "Departures", sub, subBg);
+			header(ui, state.trips ? "Trips" : "Stops", sub, subBg);
 			if (!state.stops.length) {
 				centered(ui, state.stopsLoaded ? ["No stops configured.", "Open app settings", "on your phone."] : ["Loading..."], 90);
 				return;

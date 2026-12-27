@@ -67,11 +67,13 @@ node tools/probe.js --id 740000003 --lines 3,8 --save
 ## Watch controls
 | Screen | Up/Down | Select | Long Select | Back | Touch |
 |---|---|---|---|---|---|
-| Stops | move | open board | refresh stops | exit | tap stop |
+| Trips / Stops | move | open board | refresh list | exit | tap entry |
 
 With *Show the last departure* on (phone settings, default on), the board starts with the stop's last departure as a greyed row ("Departed 11:45 · 3 min ago"), followed by the number of upcoming departures set under *Upcoming departures*. The highlight starts on the next departure; press Up to select the departed one, which opens details and, with a tracking key, the vehicle map ("Passed your stop").
 
-Each stop in the list previews its **last departure** (grey, e.g. `8 3m ago`) and the **next two** (`5 2 min`, `8 7 min`), after the stop's line and direction filters, skipping cancelled departures. The list refreshes this every 60 s while it's on screen; countdowns tick locally.
+**Trips** (phone settings → *Trips*) pair two of your stops, e.g. *Malmö Höja → Lund Scheeleparken*, optionally with the return trip. They're listed first on the watch as `Höja → Scheeleparken` (the city is dropped when the rest is a full name), and the list is titled **Trips** (**Stops** when there are none). A trip board shows only the departures from the origin that reach the destination, each with `Arr 14:03` (the arrival there) on its status line. Stops can be unchecked so they're only used in trips. Arrivals and details on a trip board default the destination to the trip's end.
+
+Each entry in the list previews its **last departure** (grey, e.g. `8 3m ago`) and the **next two** (`5 2 min`, `8 7 min`), after the stop's line and direction filters, skipping cancelled departures. The list refreshes this every 60 s while it's on screen; countdowns tick locally.
 | Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
 | Details | choose action row (Arrives / Vehicle) | open it (back if none) | – | back | tap an action row; elsewhere to go back |
 | Arrivals | move | set as destination, back to details | refresh | details | tap a stop to set it |
@@ -89,7 +91,7 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | TYPE | Direction | DATA |
 |---|---|---|
 | 1 STOPS | phone→watch | `refreshSec, prefFlags` then `idx, name` per stop |
-| 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripId, trainNo` |
+| 2 BOARD | phone→watch | `stopIdx, stopName, fetchedAtEpoch, status` then rows `line, dest, schedEpoch, predEpoch, delaySec, platform, flags, mode, tripId, trainNo, arrEpoch` (arrival at the trip destination; empty on stop boards) |
 | 3 ERROR | phone→watch | status code |
 | 4 VEHICLE | phone→watch | `tripId, status, posTs, fetchedAt, zoom, vx, vy, bearing, stopsAway, meters, state, nextStop, myStop` then points `x, y, flags, stopIndex, name, dt` |
 | 10 REQ_STOPS | watch→phone | – |
@@ -101,7 +103,8 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
 - **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID, 8 = departed (the stop's last departure, sent first).
-- **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available.
+- **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available, 32 = list has trips.
+- **Entry index:** `stopIdx`/`idx` in BOARD, SUMMARY and the requests index the watch list (enabled trips, then enabled stops), not the stops in settings.
 - **Vehicle points:** pixel coordinates in the 200×158 map area, already projected on the phone. Flags: 1 = passed, 2 = my stop, 4 = route end. `state`: 0 approaching, 1 passed, 2 at my stop, 3 not on its way yet (still on its previous trip). `bearing` −1 = unknown. Names drop the city prefix when it matches your stop's city ("Malmö Triangeln" → "Triangeln", but "Lund C" stays). If a long route would exceed 1,800 bytes, the names furthest from your stop are left out first, and the watch shows those as "Stop N".
 - **Stop times (`dt`):** seconds relative to `posTs`. For passed stops it's the trip's live (actual) departure. For stops ahead it's the predicted arrival (departure for your own stop, matching the board), corrected by *drift*: how far the vehicle is ahead of or behind where the trip predicted it would be at the position's timestamp. That keeps ETAs fresh from the 15 s position updates while the trip itself stays cached for 5 min, so no extra API calls.
 - **Status codes:** 0 OK, 1 no internet, 2 bad key, 3 quota, 4 server, 5 bad data, 6 no key, 7 no stops, 8 no vehicle position, 9 no tracking key, 10 phone can't download binary data, 11 arrival times unavailable.
@@ -133,4 +136,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 - Phase 6 (vehicle tracking) is implemented. It's tested with Node tests (geometry on a recorded line 8 trip, feed source, end-to-end phone flow) and in the emulator with a simulated bus in demo mode. Not yet verified on the phone: binary download (`responseType = 'arraybuffer'`) in the Pebble Android app. If it isn't supported, the settings page and watch say "phone app cannot load vehicle data".
 - **Last departure:** the departures API window starts at the current minute, so a bus that just left is no longer in the response. The phone remembers what it has seen per stop (`src/pkjs/history.js`, persisted, forgotten after 90 min) and promotes rows whose time has passed. Only when nothing is remembered does it make one extra request per stop per session, using the API's start-time form `/departures/{id}/{YYYY-MM-DDTHH:mm}` 30 min back. Steady state: one request per stop per minute while the list is open, shared with the board's cache.
 - **Expected arrival:** details shows *Arrives* at the destination: a stop you picked for this favourite stop, line and direction; else the first of your **other favourite stops** on the route (so a commute pair like Malmö Höja ⇄ Lund Scheeleparken just works); else the end of the line. The phone flags favourites in the trip data by matching area IDs (flag 8). Selecting it lists the remaining stops with expected arrival times. The live time comes from the Trips endpoint and needs only the normal API key. Selecting a stop remembers it as the destination for that favourite stop, line and direction (watch localStorage). Choosing the default (favourite or end of line) clears it. Cost: one trip request when details opens, cached 60 s.
+- **Trips:** matched on the phone (`src/pkjs/trips.js`) by GTFS trip ID: departures at the origin plus arrivals at the destination (`/arrivals/{id}`, now and 45 min ahead), keeping trips that arrive after they depart (a trip in the other direction arrives first and is dropped). Cost per trip per refresh: departures (shared with the origin's stop board) + one arrivals request (cached like departures) + one arrivals request for the later window (cached 5 min). Checked live 2026-12-27: Höja → Scheeleparken finds line 170 (13:34 → 14:03) and drops line 13. The departures window is about an hour, so a board shows the trips leaving within it.
 - Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.

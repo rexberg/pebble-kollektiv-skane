@@ -84,6 +84,13 @@ function createClient(opts) {
     departures: function (areaId) {
       return get('/departures/' + encodeURIComponent(areaId), minAgeMs);
     },
+    // Arrivals at a stop (for trips: which departures at the origin reach this destination).
+    arrivals: function (areaId) {
+      return get('/arrivals/' + encodeURIComponent(areaId), minAgeMs);
+    },
+    arrivalsFrom: function (areaId, localTime) {
+      return get('/arrivals/' + encodeURIComponent(areaId) + '/' + encodeURIComponent(localTime), 300000);
+    },
     // Departures from a given local start time ("YYYY-MM-DDTHH:mm"), used once per stop to find
     // the last departure; the normal window starts at the current minute.
     departuresFrom: function (areaId, localTime) {

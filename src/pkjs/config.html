@@ -64,7 +64,21 @@
   <div id="rt-status" class="status"></div>
 </div>
 
-<h2>Favourite stops</h2>
+<h2>Trips</h2>
+<div id="trips"></div>
+<div class="card">
+  <div class="muted" style="margin-bottom:8px">A trip shows only the departures from one of your stops that go to another, with the arrival time there. Trips are listed first on the watch.</div>
+  <div class="row">
+    <label class="grow">From<br><select id="tripFrom"></select></label>
+    <label class="grow">To<br><select id="tripTo"></select></label>
+  </div>
+  <label class="check"><input type="checkbox" id="tripReturn" checked> Also add the return trip</label>
+  <div class="row" style="margin-top:8px"><button id="addTrip">Add trip</button></div>
+  <div id="tripStatus" class="status"></div>
+</div>
+
+<h2>Stops</h2>
+<div class="muted" style="margin:0 0 8px">Checked stops also get their own board on the watch. Uncheck a stop to use it only in trips.</div>
 <div id="stops"></div>
 <div class="card">
   <div class="row">
@@ -194,11 +208,63 @@
     renderStops();
   }
 
+  // ---- trips: pairs of stops, shown first on the watch ----
+  function renderTrips() {
+    var box = $('trips'), trips = state.settings.trips || (state.settings.trips = []);
+    box.innerHTML = '';
+    trips.forEach(function (t, i) {
+      box.appendChild(el('div', { 'class': 'card' }, [
+        el('div', { 'class': 'stop-head' }, [
+          el('label', { 'class': 'check' }, [
+            el('input', { type: 'checkbox', checked: t.enabled !== false, onchange: function (e) { t.enabled = e.target.checked; } }),
+            el('span', { 'class': 'stop-name', text: t.from.name + ' → ' + t.to.name })
+          ]),
+          el('div', { 'class': 'row' }, [
+            el('button', { 'class': 'ghost small', text: '↑', 'aria-label': 'Move up', onclick: function () { moveIn(trips, i, -1); renderTrips(); } }),
+            el('button', { 'class': 'ghost small', text: '↓', 'aria-label': 'Move down', onclick: function () { moveIn(trips, i, 1); renderTrips(); } }),
+            el('button', { 'class': 'danger small', text: 'Remove', onclick: function () { trips.splice(i, 1); renderTrips(); } })
+          ])
+        ])
+      ]));
+    });
+    // From/To choices: every stop added below (enabled or not).
+    var stops = state.settings.stops;
+    ['tripFrom', 'tripTo'].forEach(function (id, k) {
+      var sel = $(id), prev = sel.value;
+      sel.innerHTML = '';
+      stops.forEach(function (st) { sel.appendChild(el('option', { value: st.areaId, text: st.name })); });
+      sel.value = prev && stops.some(function (st) { return st.areaId === prev; }) ? prev : (stops[k] ? stops[k].areaId : '');
+    });
+    $('addTrip').disabled = stops.length < 2;
+    if (stops.length < 2) status($('tripStatus'), 'Add at least two stops below first.');
+    else if ($('tripStatus').textContent === 'Add at least two stops below first.') status($('tripStatus'), '');
+  }
+
+  function moveIn(a, i, d) {
+    var j = i + d;
+    if (j < 0 || j >= a.length) return;
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+
+  function addTrip() {
+    var stops = state.settings.stops, trips = state.settings.trips;
+    var find = function (id) { var s = stops.filter(function (x) { return x.areaId === id; })[0]; return s && { areaId: s.areaId, name: s.name }; };
+    var from = find($('tripFrom').value), to = find($('tripTo').value);
+    if (!from || !to || from.areaId === to.areaId) return status($('tripStatus'), 'Pick two different stops.', 'err');
+    var has = function (a, b) { return trips.some(function (t) { return t.from.areaId === a.areaId && t.to.areaId === b.areaId; }); };
+    var added = 0;
+    if (!has(from, to)) { trips.push({ from: from, to: to, enabled: true }); added++; }
+    if ($('tripReturn').checked && !has(to, from)) { trips.push({ from: to, to: from, enabled: true }); added++; }
+    renderTrips();
+    status($('tripStatus'), added ? 'Added. Tap "Save to watch" to send it.' : 'Already added.', added ? 'ok' : '');
+  }
+
   function renderStops() {
     var box = $('stops');
     box.innerHTML = '';
     var stops = state.settings.stops;
     if (!stops.length) box.appendChild(el('div', { 'class': 'card muted', text: 'No stops yet. Search below to add one.' }));
+    renderTrips();
     stops.forEach(function (stop, i) {
       var linesBox = el('div', { 'class': 'lines', hidden: '' });
       var summary = stop.lines === 'all' ? 'All lines' : stop.lines.length + (stop.lines.length === 1 ? ' line' : ' lines') + ' selected';
@@ -349,6 +415,7 @@
   $('search').addEventListener('click', doSearch);
   $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
   $('save').addEventListener('click', save);
+  $('addTrip').addEventListener('click', addTrip);
   Object.keys(KEYS).forEach(function (id) {
     var def = KEYS[id];
     $(id + '-test').addEventListener('click', function () {

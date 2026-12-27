@@ -58,7 +58,7 @@ export default function detailsScreen(app, stopIdx, d) {
 			const arr = arrival();
 			let a = 0;
 			const rows = [
-				["Stop", stopName()],
+				["Stop", stopName().split(" → ")[0]],	// a trip entry is "Origin → Destination"
 				d.departed ? ["Departed", clock(d.pred)] : ["Departs", c.small ? `in ${c.big} min` : c.big],
 				["Scheduled", clock(d.sched)],
 				["Expected", d.rt ? clock(d.pred) : "-"],

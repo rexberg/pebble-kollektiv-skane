@@ -16,6 +16,7 @@ export function decodeStops(data) {
 		showDelay: !!(flags & 4),
 		demo: !!(flags & 8),
 		tracking: !!(flags & 16),
+		trips: !!(flags & 32),
 		stops: recs.slice(1).filter(Boolean).map(r => r.split(FS)[1])
 	};
 }
@@ -30,7 +31,7 @@ export function decodeBoard(data) {
 			return {
 				line: f[0], dest: f[1], sched: Number(f[2]), pred: Number(f[3]), delay: Number(f[4]),
 				platform: f[5], rt: !!(fl & 1), cancelled: !!(fl & 2), hasTrip: !!(fl & 4), departed: !!(fl & 8), mode: f[7],
-				tripId: f[8] || "", num: f[9] || ""
+				tripId: f[8] || "", num: f[9] || "", arr: Number(f[10]) || 0
 			};
 		})
 	};

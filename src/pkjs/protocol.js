@@ -26,7 +26,7 @@ var STATUS = {
 };
 
 var FLAG = { RT: 1, CANCELLED: 2, HAS_TRIP: 4, DEPARTED: 8 };
-var PREF = { AUTO_OPEN: 1, SHOW_PLATFORM: 2, SHOW_DELAY: 4, DEMO: 8, TRACKING: 16 };
+var PREF = { AUTO_OPEN: 1, SHOW_PLATFORM: 2, SHOW_DELAY: 4, DEMO: 8, TRACKING: 16, TRIPS: 32 };
 
 function clean(v) {
   return String(v == null ? '' : v).replace(/[\x1e\x1f]/g, ' ');
@@ -49,7 +49,7 @@ function encodeBoard(board) {
   (board.rows || []).forEach(function (d) {
     var flags = (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0) | (d.tripId ? FLAG.HAS_TRIP : 0) |
                 (d.departed ? FLAG.DEPARTED : 0);
-    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, d.tripId || '', d.num || '']));
+    out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, d.tripId || '', d.num || '', d.arr || '']));
   });
   return out.join(RS);
 }
@@ -64,7 +64,7 @@ function decodeBoard(data) {
       return {
         line: f[0], dest: f[1], sched: +f[2], pred: +f[3], delay: +f[4], platform: f[5],
         rt: !!(+f[6] & FLAG.RT), cancelled: !!(+f[6] & FLAG.CANCELLED), hasTrip: !!(+f[6] & FLAG.HAS_TRIP),
-        mode: f[7], tripId: f[8] || '', num: f[9] || ''
+        mode: f[7], tripId: f[8] || '', num: f[9] || '', arr: +f[10] || 0
       };
     })
   };

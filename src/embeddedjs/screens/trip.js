@@ -46,7 +46,7 @@ export default function tripScreen(app, stopIdx, d) {
 			const t = trip(), now = nowSec();
 			render.fillRectangle(colors.bg, 0, 0, W, H);
 			// Which departure this is: "Departs 12:58 from Malmö C", plus the Select hint if it fits.
-			let sub = (d.departed ? "Left " : "Departs ") + clock(d.pred) + " from " + stopName(), subBg;
+			let sub = (d.departed ? "Left " : "Departs ") + clock(d.pred) + " from " + stopName().split(" → ")[0], subBg;
 			if (render.getTextWidth(sub + " - Select: dest.", fonts.small) <= W - 12) sub += " - Select: dest.";
 			if (t && t.status !== STATUS.OK) { sub = STATUS_TEXT[t.status] ?? "Error"; subBg = colors.stale; }
 			header(ui, d.dest.replace(/ via .*$/i, ""), fit(render, sub, fonts.small, W - 12), subBg, d.line);
