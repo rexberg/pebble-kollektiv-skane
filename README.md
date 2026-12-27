@@ -38,9 +38,13 @@ pebble sdk install latest                    # SDK 4.44 at the time of writing
 
 pebble build
 pebble install --emulator emery              # emulator
-pebble install --phone <PHONE_IP>            # Pebble Time 2 via the phone app's developer connection
+pebble login                                 # once; same account as the Pebble phone app
+pebble install --cloudpebble                 # Pebble Time 2 via the phone app's Dev Connection (cloud relay)
+pebble logs --cloudpebble                    # live app logs from the watch/phone
 node --test tests/                           # unit + integration tests (no network)
 ```
+To install on the watch, turn on **Dev Connection** in the Pebble phone app first (Devices → ⋮ on your watch → Dev Connection). The phone and Mac don't need to share a network. Nothing needs to be enabled on the watch itself. For a local-network install instead, enable Settings → Phone → Connectivity → "Use LAN developer connection" and run `pebble install --phone <IPv4>`.
+
 Without an API key the app shows clearly labelled **demo data**, so the UI can be tried in the emulator.
 
 API prototype (Phase 1):
