@@ -11,6 +11,7 @@ var DEFAULTS = {
   limit: 5,
   refreshSec: 30,
   showNoRt: true,
+  showLast: true,      // last departure: greyed first row on the board + in the stops list
   showPlatform: true,
   showDelay: true,
   autoOpenFirst: true,

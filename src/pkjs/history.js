@@ -6,9 +6,11 @@ var SEEN = 8;		// upcoming rows remembered per stop
 
 function keyOf(d) { return d.tripId || (d.line + '|' + d.sched); }
 
+// Everything the board row, details screen and vehicle tracking need for a departed row.
 function slim(d) {
-  return { line: d.line, mode: d.mode, dest: d.dest, sched: d.sched, pred: d.pred, rt: !!d.rt,
-           cancelled: !!d.cancelled, tripId: d.tripId || '' };
+  return { line: d.line, lineId: d.lineId || '', mode: d.mode, dest: d.dest, sched: d.sched, pred: d.pred,
+           delay: d.delay || 0, platform: d.platform || '', num: d.num || '', rt: !!d.rt, cancelled: !!d.cancelled,
+           tripId: d.tripId || '', startDate: d.startDate || '', stopLat: d.stopLat, stopLon: d.stopLon };
 }
 
 function createHistory(store) {
@@ -52,4 +54,4 @@ function createHistory(store) {
   };
 }
 
-module.exports = { createHistory: createHistory, KEEP_SEC: KEEP_SEC };
+module.exports = { createHistory: createHistory, keyOf: keyOf, KEEP_SEC: KEEP_SEC };

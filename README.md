@@ -69,6 +69,8 @@ node tools/probe.js --id 740000003 --lines 3,8 --save
 |---|---|---|---|---|---|
 | Stops | move | open board | refresh stops | exit | tap stop |
 
+With *Show the last departure* on (phone settings, default on), the board starts with the stop's last departure as a greyed row ("Departed 11:45 · 3 min ago"), followed by the number of upcoming departures set under *Upcoming departures*. The highlight starts on the next departure; press Up to select the departed one, which opens details and, with a tracking key, the vehicle map ("Passed your stop").
+
 Each stop in the list previews its **last departure** (grey, e.g. `8 3m ago`) and the **next two** (`5 2 min`, `8 7 min`), after the stop's line and direction filters, skipping cancelled departures. The list refreshes this every 60 s while it's on screen; countdowns tick locally.
 | Board | move | details | refresh now | stops | tap row to select, tap again for details; tap header to refresh |
 | Details | – | track vehicle (if live), else back | – | back | tap the Vehicle row to track, elsewhere to go back |
@@ -95,7 +97,7 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 13 REQ_SUMMARY | watch→phone | – |
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
-- **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID.
+- **Row flags:** 1 = realtime, 2 = cancelled, 4 = has trip ID, 8 = departed (the stop's last departure, sent first).
 - **Pref flags:** 1 = auto-open, 2 = platform, 4 = delay, 8 = demo, 16 = tracking available.
 - **Vehicle points:** pixel coordinates in the 200×158 map area, already projected on the phone. Flags: 1 = passed, 2 = my stop, 4 = route end. `state`: 0 approaching, 1 passed, 2 at my stop, 3 not on its way yet (still on its previous trip). `bearing` −1 = unknown. Names drop the city prefix when it matches your stop's city ("Malmö Triangeln" → "Triangeln", but "Lund C" stays). If a long route would exceed 1,800 bytes, the names furthest from your stop are left out first, and the watch shows those as "Stop N".
 - **Stop times (`dt`):** seconds relative to `posTs`. For passed stops it's the trip's live (actual) departure. For stops ahead it's the predicted arrival (departure for your own stop, matching the board), corrected by *drift*: how far the vehicle is ahead of or behind where the trip predicted it would be at the position's timestamp. That keeps ETAs fresh from the 15 s position updates while the trip itself stays cached for 5 min, so no extra API calls.

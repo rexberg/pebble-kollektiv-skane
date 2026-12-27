@@ -18,13 +18,14 @@ export default function detailsScreen(app, stopIdx, d) {
 			header(ui, d.line + "  " + d.dest);
 			const c = countdown(d.pred, now);
 			let status, sc = colors.fg;
-			if (d.cancelled) { status = "CANCELLED"; sc = colors.cancel; }
+			if (d.departed) { const m = Math.round((now - d.pred) / 60); status = m < 1 ? "Departed just now" : `Departed ${m} min ago`; sc = colors.muted; }
+			else if (d.cancelled) { status = "CANCELLED"; sc = colors.cancel; }
 			else if (!d.rt) status = "Scheduled (no live data)";
 			else if (Math.abs(d.delay) >= 60) { status = "Late " + delayText(d.delay); sc = colors.late; }
 			else status = "On time";
 			const rows = [
 				["Stop", state.boards[stopIdx]?.stopName ?? state.stops[stopIdx] ?? ""],
-				["Departs", c.small ? `in ${c.big} min` : c.big],
+				d.departed ? ["Departed", clock(d.pred)] : ["Departs", c.small ? `in ${c.big} min` : c.big],
 				["Scheduled", clock(d.sched)],
 				["Expected", d.rt ? clock(d.pred) : "-"],
 				["Delay", d.rt ? (delayText(d.delay) || "0 min") : "unknown"],

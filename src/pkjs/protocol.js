@@ -23,7 +23,7 @@ var STATUS = {
   NO_VEHICLE: 8, NO_RT_KEY: 9, NO_BINARY: 10
 };
 
-var FLAG = { RT: 1, CANCELLED: 2, HAS_TRIP: 4 };
+var FLAG = { RT: 1, CANCELLED: 2, HAS_TRIP: 4, DEPARTED: 8 };
 var PREF = { AUTO_OPEN: 1, SHOW_PLATFORM: 2, SHOW_DELAY: 4, DEMO: 8, TRACKING: 16 };
 
 function clean(v) {
@@ -45,7 +45,8 @@ function encodeStops(prefs, stops) {
 function encodeBoard(board) {
   var out = [rec([board.stopIdx, board.stopName, board.fetchedAt || 0, board.status || 0])];
   (board.rows || []).forEach(function (d) {
-    var flags = (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0) | (d.tripId ? FLAG.HAS_TRIP : 0);
+    var flags = (d.rt ? FLAG.RT : 0) | (d.cancelled ? FLAG.CANCELLED : 0) | (d.tripId ? FLAG.HAS_TRIP : 0) |
+                (d.departed ? FLAG.DEPARTED : 0);
     out.push(rec([d.line, d.dest, d.sched, d.pred, d.delay, d.platform, flags, d.mode, d.tripId || '', d.num || '']));
   });
   return out.join(RS);

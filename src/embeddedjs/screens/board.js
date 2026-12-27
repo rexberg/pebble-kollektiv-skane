@@ -7,6 +7,9 @@ const TOP = 48, ROW = 36, BADGE_W = 46, RIGHT_W = 50;
 
 export default function boardScreen(app, stopIdx) {
 	let sel = 0, scroll = 0, refreshTimer, tickTimer;
+	// Selection follows the departure (not the row number), since a departed row can appear above.
+	let selKey = null, userMoved = false;	// until the user moves, always highlight the next departure
+	const keyOf = (d) => d.tripId || d.line + "|" + d.sched;
 	const visible = Math.floor((app.ui.H - TOP) / ROW);
 	const board = () => app.state.boards[stopIdx];
 
@@ -28,9 +31,30 @@ export default function boardScreen(app, stopIdx) {
 		return ["Updated " + updated, colors.line];
 	}
 
+	// The last departure: greyed badge and text, "3 min ago" on the right.
+	function drawDeparted(d, y, selected, now) {
+		const { render, W, fonts, colors } = app.ui;
+		if (selected) render.fillRectangle(colors.select, 0, y, W, ROW);
+		render.fillRectangle(colors.muted, 4, y + 4, BADGE_W, ROW - 8);
+		let lf = fonts.row;
+		if (render.getTextWidth(d.line, lf) > BADGE_W - 4) lf = fonts.smallBold;
+		const lt = fit(render, d.line, lf, BADGE_W - 4);
+		render.drawText(lt, lf, colors.badgeFg, 4 + ((BADGE_W - render.getTextWidth(lt, lf)) >> 1), y + 4 + ((ROW - 8 - lf.height) >> 1));
+		const x = BADGE_W + 10, maxW = W - x - RIGHT_W;
+		render.drawText(fit(render, d.dest.replace(/ via .*$/i, ""), fonts.row, maxW), fonts.row, colors.muted, x, y - 1);
+		render.drawText("Departed " + clock(d.pred), fonts.smallBold, colors.muted, x, y + 18);
+		const min = Math.round((now - d.pred) / 60);
+		const big = min < 1 ? "Left" : String(min), small = min < 1 ? "just now" : "min ago";
+		const bw = render.getTextWidth(big, fonts.title), sw = render.getTextWidth(small, fonts.small);
+		render.drawText(big, fonts.title, colors.muted, W - 4 - bw, y - 4);
+		render.drawText(small, fonts.small, colors.muted, W - 4 - sw, y + 19);
+		render.fillRectangle(colors.muted, 0, y + ROW - 2, W, 2);	// heavier divider: past above, upcoming below
+	}
+
 	function drawRow(d, y, selected, now) {
 		const { render, W, fonts, colors } = app.ui;
 		const { showDelay, showPlatform } = app.state;
+		if (d.departed) return drawDeparted(d, y, selected, now);
 		if (selected) render.fillRectangle(colors.select, 0, y, W, ROW);
 
 		// Line badge
@@ -90,13 +114,18 @@ export default function boardScreen(app, stopIdx) {
 			render.fillRectangle(colors.bg, 0, 0, W, H);
 			const [sub, subBg] = statusLine(b, now);
 			header(ui, b?.stopName || app.state.stops[stopIdx] || "", sub, subBg);
-			const rows = b ? b.rows.filter(d => d.pred > now - 60) : [];
+			const rows = b ? b.rows.filter(d => d.departed || d.pred > now - 60) : [];
 			if (!b) { centered(ui, ["Fetching departures..."], 100); return; }
 			if (!rows.length) {
 				centered(ui, b.status === STATUS.OK ? ["No departures in", "the next 60 min"] : ["No cached departures"], 90);
 				return;
 			}
+			// Keep the selected departure; initially (or if it's gone) select the next one, not the departed.
+			let i = userMoved && selKey ? rows.findIndex(d => keyOf(d) === selKey) : -1;
+			if (i < 0) i = Math.max(0, rows.findIndex(d => !d.departed));
+			sel = i;
 			clamp(rows.length);
+			selKey = keyOf(rows[sel]);
 			for (let i = 0; i < visible && scroll + i < rows.length; i++)
 				drawRow(rows[scroll + i], TOP + i * ROW, scroll + i === sel, now);
 			if (scroll + visible < rows.length)
@@ -105,8 +134,8 @@ export default function boardScreen(app, stopIdx) {
 		},
 		onButton(type, recognizer) {
 			const n = this.rows?.length ?? 0;
-			if (type === "up" && n) { sel = Math.max(0, sel - 1); app.redraw(); }
-			else if (type === "down" && n) { sel = Math.min(n - 1, sel + 1); app.redraw(); }
+			if (type === "up" && n) { userMoved = true; sel = Math.max(0, sel - 1); selKey = keyOf(this.rows[sel]); app.redraw(); }
+			else if (type === "down" && n) { userMoved = true; sel = Math.min(n - 1, sel + 1); selKey = keyOf(this.rows[sel]); app.redraw(); }
 			else if (type === "select") {
 				if (recognizer === "long") { refresh(); app.vibe?.(); }
 				else if (n) app.openDetails(stopIdx, this.rows[sel]);
@@ -118,7 +147,7 @@ export default function boardScreen(app, stopIdx) {
 			const idx = scroll + Math.floor((y - TOP) / ROW);
 			if (this.rows && idx < this.rows.length) {
 				if (idx === sel) app.openDetails(stopIdx, this.rows[idx]);
-				else { sel = idx; app.redraw(); }
+				else { userMoved = true; sel = idx; selKey = keyOf(this.rows[idx]); app.redraw(); }
 			}
 		}
 	};

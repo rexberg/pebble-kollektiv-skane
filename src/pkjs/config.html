@@ -78,9 +78,10 @@
 <h2>Display</h2>
 <div class="card">
   <div class="row">
-    <label class="grow">Departures shown<br><input id="limit" type="number" min="1" max="10"></label>
+    <label class="grow">Upcoming departures<br><input id="limit" type="number" min="1" max="10"></label>
     <label class="grow">Refresh every (s)<br><input id="refreshSec" type="number" min="15" max="600"></label>
   </div>
+  <label class="check"><input type="checkbox" id="showLast"> Show the last departure (greyed, above the upcoming ones)</label>
   <label class="check"><input type="checkbox" id="showNoRt"> Show departures without live data</label>
   <label class="check"><input type="checkbox" id="showPlatform"> Show platform</label>
   <label class="check"><input type="checkbox" id="showDelay"> Show delay</label>
@@ -188,7 +189,7 @@
   function render() {
     var s = state.settings;
     ['limit', 'refreshSec'].forEach(function (k) { $(k).value = s[k]; });
-    ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { $(k).checked = !!s[k]; });
+    ['showLast', 'showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { $(k).checked = !!s[k]; });
     renderKeys();
     renderStops();
   }
@@ -326,7 +327,7 @@
     var s = state.settings;
     s.limit = +$('limit').value || 5;
     s.refreshSec = +$('refreshSec').value || 30;
-    ['showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { s[k] = $(k).checked; });
+    ['showLast', 'showNoRt', 'showPlatform', 'showDelay', 'autoOpenFirst', 'demo'].forEach(function (k) { s[k] = $(k).checked; });
     return s;
   }
 

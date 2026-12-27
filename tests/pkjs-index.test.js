@@ -234,3 +234,36 @@ test('stops summary in demo mode', async () => {
   assert.ok(s[0].last && s[0].next.length === 2);
   assert.equal(h.requests.length, 0, 'no network in demo');
 });
+
+test('board: last departure as a departed first row (configurable), trackable via history', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  const stops = [{ areaId: '740000003', name: 'Malmö C' }];
+  await h.config({ op: 'save', apiKey: 'k', rtKey: 'rt', settings: { stops, limit: 2 } });
+  const lastBoard = () => W.decodeBoard(h.sent.filter((m) => m.TYPE === P.TYPE.BOARD).at(-1).DATA);
+  try {
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+    await h.tick();
+    assert.ok(h.requests.some((u) => u.includes('/departures/740000003/')), 'board backfills once too');
+    assert.deepEqual(lastBoard().rows.map((r) => r.line), ['6', '3'], 'nothing departed yet (board keeps cancelled line 3)');
+
+    Date.now = () => FIXED_NOW + 9 * 60000;	// line 8 (trip 1002, 10:08) has left
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+    await h.tick();
+    const b = lastBoard();
+    assert.deepEqual(b.rows.map((r) => [r.line, r.departed]), [['8', true], ['1', false], ['Påg', false]], 'last + limit upcoming');
+    assert.equal(b.rows[0].tripId, '1002');
+
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_VEHICLE, DATA: '0\x1f1002\x1f0' } });
+    await h.tick();
+    const v = W.decodeVehicle(h.sent.filter((m) => m.TYPE === P.TYPE.VEHICLE).at(-1).DATA);
+    assert.equal(v.status, P.STATUS.OK, 'departed trip found via history');
+
+    await h.config({ op: 'save', settings: { stops, limit: 2, showLast: false } });
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+    await h.tick();
+    assert.ok(lastBoard().rows.every((r) => !r.departed), 'setting off: no departed row');
+  } finally {
+    Date.now = () => FIXED_NOW;
+  }
+});
