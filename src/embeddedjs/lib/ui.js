@@ -1,3 +1,4 @@
+import { clock, nowSec } from "./format";
 // Shared drawing resources and primitives for the 200x228 Emery display.
 import Poco from "commodetto/Poco";
 
@@ -37,18 +38,25 @@ export function createUI() {
 	};
 }
 
+// Header: clock strip (time centred, like the system status bar), title bar, optional status line.
+// HEADER_H without a status line, HEADER_SUB_H with one (kept at 48 so lists keep their row count).
+const CLOCK_H = 16, TITLE_H = 18, SUB_H = 14;
+export const HEADER_H = CLOCK_H + TITLE_H, HEADER_SUB_H = HEADER_H + SUB_H;
+
 export function header(ui, title, sub, subBg) {
 	const { render, W, fonts, colors } = ui;
-	render.fillRectangle(colors.header, 0, 0, W, 30);
+	render.fillRectangle(colors.header, 0, 0, W, HEADER_H);
+	const now = clock(nowSec());
+	render.drawText(now, fonts.smallBold, colors.headerFg, (W - render.getTextWidth(now, fonts.smallBold)) >> 1, -1);
 	let t = title;
-	if (render.getTextWidth(t, fonts.title) > W - 12) {
-		while (t.length > 1 && render.getTextWidth(t + "..", fonts.title) > W - 12) t = t.slice(0, -1);
+	if (render.getTextWidth(t, fonts.row) > W - 12) {
+		while (t.length > 1 && render.getTextWidth(t + "..", fonts.row) > W - 12) t = t.slice(0, -1);
 		t += "..";
 	}
-	render.drawText(t, fonts.title, colors.headerFg, 6, 0);
+	render.drawText(t, fonts.row, colors.headerFg, 6, CLOCK_H - 4);
 	if (sub !== undefined) {
-		render.fillRectangle(subBg ?? colors.line, 0, 30, W, 18);
-		render.drawText(sub, fonts.small, colors.fg, 6, 31);
+		render.fillRectangle(subBg ?? colors.line, 0, HEADER_H, W, SUB_H);
+		render.drawText(sub, fonts.small, colors.fg, 6, HEADER_H - 3);
 	}
 }
 

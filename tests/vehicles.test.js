@@ -128,7 +128,7 @@ test('shortName drops own city only when enough is left', () => {
   assert.equal(V.shortName('Malmö Universitetssjukhuset Entré', 'Lund').length, 22);
 });
 
-test('long routes: names dropped furthest from my stop first, message within budget', async () => {
+test('long routes: thinned to MAX_POINTS, names dropped furthest from my stop first, within budget', async () => {
   const W = await import('../src/embeddedjs/lib/protocol.js');
   // 60-stop synthetic route with long multi-byte names, my stop in the middle.
   const long = Array.from({ length: 60 }, (_, i) => ({ name: `Ängelholm Hållplats Östra ${i}`, lat: 55.6 + i * 0.003, lon: 13 + (i % 2) * 0.002 }));
@@ -136,11 +136,13 @@ test('long routes: names dropped furthest from my stop first, message within bud
   const data = P.encodeVehicle({ tripId: 'long', status: 0, zoom: 1, t });
   assert.ok(Buffer.byteLength(data) <= P.VEHICLE_BUDGET, `${Buffer.byteLength(data)} bytes`);
   const d = W.decodeVehicle(data);
-  assert.equal(pts(d).length, 60);
-  const named = pts(d).filter((q) => q.name).map((q) => q.k);
-  assert.ok(named.length > 15 && named.length < 60, `${named.length} named`);
-  assert.ok(named.includes(30) && named.includes(29) && named.includes(31), 'stops near mine keep names');
-  assert.ok(!named.includes(0) && !named.includes(59), 'far ends dropped first');
+  const all = pts(d), ks = all.map((q) => q.k);
+  assert.ok(all.length <= V.MAX_POINTS + 3, `thinned to ${all.length} points`);
+  assert.ok(ks.includes(0) && ks.includes(30) && ks.includes(59), 'ends and my stop always kept');
+  const named = all.filter((q) => q.name).map((q) => Math.abs(q.k - 30));
+  const unnamed = all.filter((q) => !q.name).map((q) => Math.abs(q.k - 30));
+  assert.ok(named.includes(0), 'my stop keeps its name');
+  if (unnamed.length) assert.ok(Math.min(...unnamed) >= Math.max(...named), 'names dropped furthest from my stop first');
 });
 
 test('stop times: passed = actual departure, ahead = prediction shifted by live drift', async () => {

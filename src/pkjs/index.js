@@ -243,7 +243,7 @@ function demoTrip(tripId) {
   var t = nowSec(), m = function (min) { return t + Math.round(min * 60); };
   var names = ['Centralstation', 'Djäknegatan', 'Gustav Adolfs torg', 'Davidshall', 'Triangeln', 'Södervärn',
                'Möllevångstorget', 'Nobeltorget', 'Lindängen'];
-  return names.map(function (n, i) { return { name: n, t: m(7 + i * 2.5), rt: true, mine: i === 0 }; });
+  return names.map(function (n, i) { return { name: n, t: m(7 + i * 2.5), rt: true, mine: i === 0, fav: n === 'Triangeln' }; });
 }
 
 function sendTrip(idx, tripId) {
@@ -258,8 +258,12 @@ function sendTrip(idx, tripId) {
     var my = vehicles.findStop(stops, lastDeps[idx].stop.areaId, { lat: dep.stopLat, lon: dep.stopLon });
     if (my < 0) return reply(P.STATUS.NO_TRIP);
     var city = String(stops[my].name || '').split(' ')[0];
+    // Other stops from the settings (e.g. the other end of a commute) become the default destination.
+    var favs = {};
+    current().stops.forEach(function (f) { if (f.areaId) favs[String(f.areaId)] = 1; });
     reply(P.STATUS.OK, stops.slice(my).map(function (s, i) {
-      return { name: vehicles.shortName(s.name, city), t: i === 0 ? s.dep : s.arr, rt: s.rt, cancelled: s.cancelled, mine: i === 0 };
+      return { name: vehicles.shortName(s.name, city), t: i === 0 ? s.dep : s.arr, rt: s.rt, cancelled: s.cancelled,
+               mine: i === 0, fav: i > 0 && !!favs[s.areaId] };
     }));
   }).catch(function (e) {
     console.log('trip failed: ' + (e && e.code) + ' ' + (e && e.message));
@@ -268,7 +272,7 @@ function sendTrip(idx, tripId) {
 }
 
 // ---- vehicle tracking ----
-var MAP_BOX = { w: 200, h: 158, pad: 14 };	// watch map area below the header, above the status bar
+var MAP_BOX = { w: 200, h: 154, pad: 14 };	// watch map area below the header, above the status bar
 
 // Demo: a bus on the real line 8 stretch Fullriggaren -> Malmö C, moving one stop every ~40 s.
 var DEMO_ROUTE = [['Malmö Fullriggaren', 55.61818, 12.98182], ['Malmö Scaniabadet', 55.61605, 12.97579],

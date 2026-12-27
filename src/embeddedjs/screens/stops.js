@@ -1,9 +1,9 @@
 // Screen 1: favourite stops list.
-import { header, centered } from "../lib/ui";
+import { header, centered, HEADER_SUB_H } from "../lib/ui";
 import { STATUS_TEXT } from "../lib/protocol";
 import { fit, nowSec, clock } from "../lib/format";
 
-const TOP = 48, ROW = 54, CHIP_H = 18, SUMMARY_MS = 60000;
+const TOP = HEADER_SUB_H, ROW = 54, CHIP_H = 18, SUMMARY_MS = 60000;
 
 // "3 min ago" / "in 2 min" style labels; compact variants when the row gets too wide.
 function label(d, now, past, compact) {

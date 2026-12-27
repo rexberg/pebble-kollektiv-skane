@@ -1,10 +1,10 @@
 // Screen 4: live vehicle position on a simplified route map.
 // The phone sends route points already projected to map pixels (200 x 158 below the header).
-import { header } from "../lib/ui";
+import { header, HEADER_H } from "../lib/ui";
 import { STATUS, STATUS_TEXT, POINT } from "../lib/protocol";
 import { nowSec, fit, clock } from "../lib/format";
 
-const MAP_Y = 30, MAP_H = 158, BAR_Y = MAP_Y + MAP_H;
+const MAP_Y = HEADER_H, MAP_H = 154, BAR_Y = MAP_Y + MAP_H;	// MAP_H must match the phone's MAP_BOX.h
 const REFRESH_MS = 15000, POPUP_MS = 3000, TAP_RADIUS = 18;
 
 function distanceText(m) {

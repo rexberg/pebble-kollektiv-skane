@@ -1,6 +1,6 @@
 // Screen 3: details for one departure (snapshot taken when opened; countdown stays live).
 // Action rows (Up/Down to choose, Select to open): "Arrives" -> stops & arrivals, "Vehicle" -> map.
-import { header } from "../lib/ui";
+import { header, HEADER_H } from "../lib/ui";
 import { nowSec, clock, countdown, delayText, fit } from "../lib/format";
 import { STATUS } from "../lib/protocol";
 import * as cache from "../lib/cache";
@@ -15,15 +15,13 @@ export default function detailsScreen(app, stopIdx, d) {
 	const trip = () => (app.state.trip?.tripId === d.tripId ? app.state.trip : null);
 	const request = () => { if (d.tripId) app.requestTrip(stopIdx, d.tripId); };
 
-	// Arrival at the remembered destination if it's on this trip, else at the end of the line.
+	// Arrival at the destination: picked by the user, else a favourite stop on the route, else the end.
 	function arrival() {
 		const t = trip();
 		if (!d.tripId) return { text: "-" };
 		if (!t) return { text: "..." };
 		if (t.status !== STATUS.OK || t.n < 2) return { text: "Unavailable" };
-		const want = cache.loadDest(stopName(), d);
-		let i = want ? t.names.indexOf(want, 1) : -1;
-		if (i < 1) i = t.n - 1;
+		const i = cache.destIndex(t, stopName(), d);
 		return { text: t.names[i], time: t.ts[i] ? clock(t.ts[i]) : "" };
 	}
 
@@ -69,7 +67,7 @@ export default function detailsScreen(app, stopIdx, d) {
 				d.tripId ? ["Arrives", arr.text, a++, arr.time] : ["Arrives", "-"],
 				["Vehicle", trackable() ? "Track  >" : !app.state.tracking ? "Add key on phone" : "No live position", trackable() ? a++ : undefined]
 			];
-			let y = 32;
+			let y = HEADER_H + 2;
 			render.drawText(fit(render, status, fonts.row, W - 12), fonts.row, sc, 6, y);
 			y += 22;
 			actionRows = [];

@@ -132,6 +132,8 @@ function locate(pts, v) {
 }
 
 var FLAG = { PASSED: 1, MINE: 2, END: 4 };
+// The watch's map screen is its biggest memory user; 200 px can't show more stops apart anyway.
+var MAX_POINTS = 40;
 
 // The trip (with its time predictions) is cached for 5 min, but positions arrive every 15 s.
 // Compare when the trip predicted the vehicle to be where it is now with the position's timestamp,
@@ -200,8 +202,8 @@ function track(stops, myIdx, veh, zoom, box, opts) {
 
   var idx = [];
   for (var s = from; s <= to; s++) idx.push(s);
-  if (idx.length > 60) {	// keep message small: thin out, but keep ends and my stop
-    var step = Math.ceil(idx.length / 60);
+  if (idx.length > MAX_POINTS) {	// watch memory: thin out, but keep ends and my stop
+    var step = Math.ceil(idx.length / MAX_POINTS);
     idx = idx.filter(function (k, ii) { return ii % step === 0 || k === myIdx || k === from || k === to; });
   }
   var city = String(stops[myIdx].name || '').split(' ')[0];
@@ -228,5 +230,5 @@ function track(stops, myIdx, veh, zoom, box, opts) {
 
 module.exports = {
   createVehicleSource: createVehicleSource, xhrBinary: xhrBinary,
-  tripStops: tripStops, findStop: findStop, track: track, shortName: shortName, FLAG: FLAG
+  tripStops: tripStops, findStop: findStop, track: track, shortName: shortName, FLAG: FLAG, MAX_POINTS: MAX_POINTS
 };

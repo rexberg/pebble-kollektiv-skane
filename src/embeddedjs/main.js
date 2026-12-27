@@ -54,12 +54,14 @@ const link = new Link({
 			state.error = 0;
 		}
 		else if (type === TYPE.TRIP) {
+			state.trip = null;	// let the old one be collected while decoding (tight heap)
 			state.trip = decodeTrip(data);
 		}
 		else if (type === TYPE.SUMMARY) {
 			state.summary = decodeSummary(data);
 		}
 		else if (type === TYPE.VEHICLE) {
+			state.vehicle = null;	// let the old one be collected while decoding (tight heap)
 			state.vehicle = decodeVehicle(data);
 		}
 		else if (type === TYPE.ERROR) {
@@ -76,6 +78,12 @@ const link = new Link({
 });
 
 const top = () => stack[stack.length - 1];
+
+// The header clock: redraw at every minute boundary (screens' own ticks aren't minute-aligned).
+function scheduleMinute() {
+	setTimeout(() => { redraw(); scheduleMinute(); }, (60 - (Date.now() / 1000) % 60) * 1000 + 50);
+}
+scheduleMinute();
 
 function push(screen) {
 	top()?.onExit?.();

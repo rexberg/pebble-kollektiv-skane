@@ -47,19 +47,20 @@ export function decodeVehicle(data) {
 		tripId: h[0], status: Number(h[1]), posTs: Number(h[2]), fetchedAt: Number(h[3]), zoom: Number(h[4]),
 		vx: Number(h[5]), vy: Number(h[6]), bearing: Number(h[7]), stopsAway: Number(h[8]), meters: Number(h[9]),
 		passed: st === 1, atStop: st === 2, waiting: st === 3, nextName: h[11] || "", myName: h[12] || "",
-		...decodePoints(recs.slice(1).filter(Boolean), posTs)
+		...decodePoints(recs, posTs)
 	};
 }
 
 // Map points as parallel typed arrays, not one object per point: the XS slot heap is the watch's
 // tightest memory, and a 60-stop route as objects costs ~8 KB of it. i-th point: xs[i], ys[i],
 // fl[i] (POINT flags), ks[i] (trip stop index), ts[i] (epoch, 0 = unknown), names[i].
-function decodePoints(rows, posTs) {
-	const n = rows.length;
+function decodePoints(recs, posTs) {
+	let n = recs.length - 1;	// records after the header; avoid copying the array
+	while (n > 0 && !recs[n]) n--;
 	const out = { n, xs: new Int16Array(n), ys: new Int16Array(n), fl: new Uint8Array(n), ks: new Uint16Array(n),
 		ts: new Int32Array(n), names: new Array(n) };
 	for (let i = 0; i < n; i++) {
-		const f = rows[i].split(FS);
+		const f = recs[i + 1].split(FS);
 		out.xs[i] = Number(f[0]); out.ys[i] = Number(f[1]); out.fl[i] = Number(f[2]); out.ks[i] = Number(f[3] ?? i);
 		out.names[i] = f[4] || "";
 		out.ts[i] = f[5] ? posTs + Number(f[5]) : 0;
@@ -67,7 +68,7 @@ function decodePoints(rows, posTs) {
 	return out;
 }
 
-export const TRIP_STOP = { RT: 1, CANCELLED: 2, MINE: 4 };
+export const TRIP_STOP = { RT: 1, CANCELLED: 2, MINE: 4, FAV: 8 };
 
 // -> { tripId, status, fetchedAt, n, names[], ts: Int32Array (epoch, 0 = unknown), fl: Uint8Array (TRIP_STOP) }
 export function decodeTrip(data) {

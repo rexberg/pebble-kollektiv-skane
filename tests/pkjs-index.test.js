@@ -309,3 +309,18 @@ test('trip encoding stays within budget on very long routes and keeps the end of
   assert.equal(stopsOf(d)[0].mine, true);
   assert.deepEqual([stopsOf(d).at(-1).name, stopsOf(d).at(-1).t], ['Ändhållplats', 1798362000 + 89 * 120]);
 });
+
+test('trip arrivals: other favourite stops on the route are flagged (default destination)', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  // Commute pair: Malmö C and Triangeln (on line 8's route, 4 stops later).
+  await h.config({ op: 'save', apiKey: 'k', settings: { stops: [{ areaId: '740000003', name: 'Malmö C' }, { areaId: '740001587', name: 'Triangeln' }] } });
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_BOARD, DATA: '0' } });
+  await h.tick();
+  h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_TRIP, DATA: '0\x1f1002' } });
+  await h.tick();
+  const t = W.decodeTrip(h.sent.filter((m) => m.TYPE === P.TYPE.TRIP).at(-1).DATA);
+  const favs = [];
+  for (let i = 0; i < t.n; i++) if (t.fl[i] & W.TRIP_STOP.FAV) favs.push(t.names[i]);
+  assert.deepEqual(favs, ['Triangeln'], 'only Triangeln; my own stop is never flagged');
+});

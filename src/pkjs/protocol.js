@@ -107,7 +107,7 @@ function utf8Len(str) {
   return n;
 }
 
-var TRIP_FLAG = { RT: 1, CANCELLED: 2, MINE: 4 };
+var TRIP_FLAG = { RT: 1, CANCELLED: 2, MINE: 4, FAV: 8 };
 
 // trip: {tripId, status, fetchedAt, stops: [{name, t, rt, cancelled, mine}]} from my stop to the end.
 // Times relative to the first stop's time. Kept under the inbox budget: shorter names first, then
@@ -118,7 +118,8 @@ function encodeTrip(trip) {
   var build = function (list, cap) {
     return [rec([trip.tripId, trip.status || 0, trip.fetchedAt || 0, base])].concat(list.map(function (s) {
       var name = s.name.length > cap ? s.name.slice(0, cap - 1) + '.' : s.name;
-      var flags = (s.rt ? TRIP_FLAG.RT : 0) | (s.cancelled ? TRIP_FLAG.CANCELLED : 0) | (s.mine ? TRIP_FLAG.MINE : 0);
+      var flags = (s.rt ? TRIP_FLAG.RT : 0) | (s.cancelled ? TRIP_FLAG.CANCELLED : 0) | (s.mine ? TRIP_FLAG.MINE : 0) |
+                  (s.fav ? TRIP_FLAG.FAV : 0);
       return rec([name, s.t && base ? s.t - base : '', flags]);
     })).join(RS);
   };

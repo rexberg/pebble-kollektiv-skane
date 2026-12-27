@@ -1,9 +1,9 @@
 // Screen 2: departure board for one stop. Countdown ticks locally; data refreshes on a timer.
-import { header, centered } from "../lib/ui";
+import { header, centered, HEADER_SUB_H } from "../lib/ui";
 import { STATUS, STATUS_TEXT } from "../lib/protocol";
 import { nowSec, clock, countdown, delayText, fit } from "../lib/format";
 
-const TOP = 48, ROW = 36, BADGE_W = 46, RIGHT_W = 50;
+const TOP = HEADER_SUB_H, ROW = 36, BADGE_W = 46, RIGHT_W = 50;
 
 export default function boardScreen(app, stopIdx) {
 	let sel = 0, scroll = 0, refreshTimer, tickTimer;

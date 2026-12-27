@@ -5,10 +5,12 @@
 // Measured with LogInstrumentation (2026-12-27): stack peak ~2.6 KB; live chunk 8-14 KB after GC;
 // slots ~31 KB right after startup (runtime, fonts, UI) and ~40 KB on the vehicle map with a
 // 57-stop route, so slots get most of the space. Raising the total starves the C heap
-// ("fxMapArchive failed" at launch). Re-measure when adding features: see README.
+// ("fxMapArchive failed" at launch): mapping borrows ~1.3 KB + the archive's SYMB ids + a copy
+// of its MAPS section from the C heap (`node tools/archive-budget.js` after a build).
+// Re-measure when adding features: see README.
 #define XS_STACK  (4 * 1024)
 #define XS_SLOT   (45 * 1024)
-#define XS_CHUNK  (20 * 1024)
+#define XS_CHUNK  (18 * 1024)
 
 int main(void) {
   Window *w = window_create();

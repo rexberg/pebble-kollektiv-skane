@@ -96,7 +96,7 @@ AppMessage keys are `TYPE`, `VER`, `SEQ` and `DATA`. `DATA` is records separated
 | 11 REQ_BOARD | watch→phone | stop index |
 | 5 SUMMARY | phone→watch | per stop: `idx` + 3 × `line, mode, predEpoch, flags` (last, next, after next; empty fields if none) |
 | 13 REQ_SUMMARY | watch→phone | – |
-| 6 TRIP | phone→watch | `tripId, status, fetchedAt, baseEpoch` then per stop from mine to the end: `name, dt, flags` (1 live, 2 cancelled, 4 my stop) |
+| 6 TRIP | phone→watch | `tripId, status, fetchedAt, baseEpoch` then per stop from mine to the end: `name, dt, flags` (1 live, 2 cancelled, 4 my stop, 8 favourite) |
 | 14 REQ_TRIP | watch→phone | `stopIdx, tripId` |
 | 12 REQ_VEHICLE | watch→phone | `stopIdx, tripId, zoom` (0 = near, 1 = whole route) |
 
@@ -116,9 +116,12 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
   - ~31 KB of slots are live right after startup (runtime, fonts, UI). Screen modules themselves cost almost nothing.
   - Peak is the vehicle map. A 57-stop stress route stays at ≤ 41 KB of slots after GC. Map points and trip stops are therefore decoded into parallel typed arrays, not one object per point.
   - Only the open stop's board is kept decoded, and vehicle and arrival data are dropped when their screens close.
-  - When adding features: re-run that stress walkthrough with instrumentation on, and keep the VM total at about 69 KB.
+  - The VM is now 4/45/18 KB (stack/slots/chunks), 67 KB in total. At launch, archive mapping borrows ~1.3 KB, plus 2 B per symbol, plus a copy of the archive's MAPS section, from the C heap. `node tools/archive-budget.js` (after `pebble build`) reports that against the measured budget. About 3 KB of margin remains, roughly 15–20 KB more watch code.
+  - The vehicle map is capped at 40 points (enough for a 200 px wide map), and old vehicle and trip data are released before the next update is decoded.
+  - When adding watch features: run `tools/archive-budget.js`, then re-run the stress walkthrough with instrumentation on.
 - **AppMessage:** opening at maximum size costs 8 KB of heap each way, so the watch requests 2 KB in and 256 B out. `onWritable` fires after every completed write, not only on connect.
 - **Redraws:** several `render.begin()/end()` cycles within one display frame can lose content, so redraws are coalesced over 50 ms.
+- **Header clock:** every screen has the time centred at the top, like the system status bar. Redraws are minute-aligned. The header is 16 px clock + 18 px title + 14 px status, so lists keep their row count.
 - **Buttons:** the Back button supports single click only (no long press). At the root screen the app calls `watch.exit()`.
 - **Touch:** available as `device.sensor.Touch` (`sample()` returns `[{x, y}]` while touching). The emulator can't generate touch events, so test touch on the watch.
 - **Settings page:** `configPage` requires Pebble mobile app 2.0+. Messaging between the page and the app is `Pebble.sendMessage('pkjs', msg)` ↔ `configmessage` / `e.respond()`.
@@ -129,5 +132,5 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 - Verified on hardware (2026-12-27): installs on a Pebble Time 2 via the LAN Dev Connection (`pebble install --phone <IP>`) from an Android phone, and runs with live Trafiklab data.
 - Phase 6 (vehicle tracking) is implemented. It's tested with Node tests (geometry on a recorded line 8 trip, feed source, end-to-end phone flow) and in the emulator with a simulated bus in demo mode. Not yet verified on the phone: binary download (`responseType = 'arraybuffer'`) in the Pebble Android app. If it isn't supported, the settings page and watch say "phone app cannot load vehicle data".
 - **Last departure:** the departures API window starts at the current minute, so a bus that just left is no longer in the response. The phone remembers what it has seen per stop (`src/pkjs/history.js`, persisted, forgotten after 90 min) and promotes rows whose time has passed. Only when nothing is remembered does it make one extra request per stop per session, using the API's start-time form `/departures/{id}/{YYYY-MM-DDTHH:mm}` 30 min back. Steady state: one request per stop per minute while the list is open, shared with the board's cache.
-- **Expected arrival:** details shows *Arrives* at your remembered destination (or the end of the line). Selecting it lists the remaining stops with expected arrival times. The live time comes from the Trips endpoint and needs only the normal API key. Selecting a stop remembers it as the destination for that favourite stop, line and direction (watch localStorage); choosing the end of the line clears it. Cost: one trip request when details opens, cached 60 s.
+- **Expected arrival:** details shows *Arrives* at the destination: a stop you picked for this favourite stop, line and direction; else the first of your **other favourite stops** on the route (so a commute pair like Malmö Höja ⇄ Lund Scheeleparken just works); else the end of the line. The phone flags favourites in the trip data by matching area IDs (flag 8). Selecting it lists the remaining stops with expected arrival times. The live time comes from the Trips endpoint and needs only the normal API key. Selecting a stop remembers it as the destination for that favourite stop, line and direction (watch localStorage). Choosing the default (favourite or end of line) clears it. Cost: one trip request when details opens, cached 60 s.
 - Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.
