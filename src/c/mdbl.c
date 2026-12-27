@@ -1,16 +1,15 @@
 #include <pebble.h>
 
-// XS VM sizing. The Emery app heap is ~122 KB, of which ~46 KB goes to the frame buffer and
-// system, and mapping the JS archive at startup needs several KB of C heap on top of the VM.
-// Measured with LogInstrumentation (2026-12-27): stack peak ~2.6 KB; live chunk 8-14 KB after GC;
-// slots ~31 KB right after startup (runtime, fonts, UI) and ~40 KB on the vehicle map with a
-// 57-stop route, so slots get most of the space. Raising the total starves the C heap
-// ("fxMapArchive failed" at launch): mapping borrows ~1.3 KB + the archive's SYMB ids + a copy
-// of its MAPS section from the C heap (`node tools/archive-budget.js` after a build).
-// Re-measure when adding features: see README.
+// XS VM sizing. The Emery app heap is ~122 KB. At launch it must also hold the whole JS archive
+// (loaded into RAM and mapped by fxMapArchive) plus ~1.3 KB of scratch, the archive's symbol ids
+// and its MAPS section; a larger VM or archive fails with "fxMapArchive failed". Measured with
+// LogInstrumentation (2026-12-27, stress walkthrough with a 57-stop trip and route): stack peak
+// ~2.6 KB; live chunks (strings) 9-13 KB after GC; slots 33-38 KB after GC, ~46 KB before GC on
+// the vehicle map. Chunks went from 18 to 17 KB to give launch 1 KB of room for watch code.
+// `node tools/archive-budget.js` after a build; re-measure when adding features (see README).
 #define XS_STACK  (4 * 1024)
 #define XS_SLOT   (45 * 1024)
-#define XS_CHUNK  (18 * 1024)
+#define XS_CHUNK  (17 * 1024)
 
 int main(void) {
   Window *w = window_create();

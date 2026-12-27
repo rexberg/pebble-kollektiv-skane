@@ -3,7 +3,7 @@ import Message from "pebble/message";
 import { VER } from "./protocol";
 
 export default class Link {
-	#msg; #queue = []; #writable = false; #connected = false;
+	#msg; #queue = []; #writable = false; #connected = false; #retry = null; #retryMs = 250;
 	constructor({ onMessage, onConnect, onDisconnect }) {
 		this.onMessage = onMessage;
 		this.onConnect = onConnect;
@@ -53,9 +53,16 @@ export default class Link {
 				this.#msg.write(new Map([["TYPE", q.type], ["VER", VER], ["DATA", q.data]]));
 				this.#queue.shift();
 				this.#writable = false;		// wait for next onWritable before sending again
+				this.#retryMs = 250;
 			}
 			catch (e) {
+				// Fails while the phone's JS is starting or a message is being handled ("output_begin
+				// failed"). No onWritable follows a failed write, so retry on a timer.
 				console.log("write failed: " + e);
+				if (!this.#retry) {
+					this.#retry = setTimeout(() => { this.#retry = null; this.#flush(); }, this.#retryMs);
+					this.#retryMs = Math.min(4000, this.#retryMs * 2);
+				}
 				return;
 			}
 		}
