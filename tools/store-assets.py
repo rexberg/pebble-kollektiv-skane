@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate app store icons and marketing banner for Kollektiv Skåne.
+"""Generate app store icons, marketing banner and the watch menu icon for Kollektiv Skåne.
 
 usage: python3 tools/store-assets.py store/screenshots-emery store
 (DejaVu fonts, as on Debian: fonts-dejavu-core; needs Pillow)
@@ -44,6 +44,23 @@ def icon(size, rounded=True):
     return im.resize((size, size), Image.LANCZOS)
 
 
+def menu_icon():
+    """25x25 launcher icon: the store icon's bus drawn pixel by pixel (no anti-aliasing) so the watch shows it crisp."""
+    im = Image.new("RGBA", (25, 25), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, 24, 24], radius=5, fill=NAVY)
+    d.rectangle([6, 4, 18, 18], fill=WHITE)              # bus body
+    for x, y in ((6, 4), (18, 4), (6, 18), (18, 18)):    # rounded body corners
+        d.point((x, y), fill=NAVY)
+    d.rectangle([8, 6, 16, 6], fill=NAVY)                # destination sign
+    d.rectangle([8, 8, 16, 12], fill=CYAN)               # windshield
+    d.rectangle([8, 15, 9, 16], fill=NAVY)               # headlights
+    d.rectangle([15, 15, 16, 16], fill=NAVY)
+    d.rectangle([7, 19, 8, 20], fill=WHITE)              # wheels
+    d.rectangle([16, 19, 17, 20], fill=WHITE)
+    return im
+
+
 def watch_frame(shot, scale):
     """Screenshot in a plain rounded bezel (banners may be framed; listing screenshots may not)."""
     sw, sh = int(shot.width * scale), int(shot.height * scale)
@@ -80,4 +97,7 @@ def banner():
 icon(144).save(OUT / "icon-large-144.png")
 icon(48).save(OUT / "icon-small-48.png")
 banner().save(OUT / "banner-720x320.png")
+menu = Path(__file__).resolve().parent.parent / "resources" / "images"
+menu.mkdir(parents=True, exist_ok=True)
+menu_icon().save(menu / "menu-icon.png")
 print("ok")
