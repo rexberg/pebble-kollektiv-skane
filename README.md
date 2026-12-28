@@ -147,6 +147,13 @@ API times are Swedish local time without an offset. `src/pkjs/time.js` converts 
 - **Trips:** matched on the phone (`src/pkjs/trips.js`) by GTFS trip ID: departures at the origin plus arrivals at the destination (`/arrivals/{id}`, now and 45 min ahead), keeping trips that arrive after they depart (a trip in the other direction arrives first and is dropped). Cost per trip per refresh: departures (shared with the origin's stop board) + one arrivals request (cached like departures) + one arrivals request for the later window (cached 5 min). Checked live 2026-12-27: Höja → Scheeleparken finds line 170 (13:34 → 14:03) and drops line 13. The departures window is about an hour, so a board shows the trips leaving within it.
 - Tracking cost while the map is open: one ~75 KB feed download every 15 s (shared across trips, cached 10 s) plus one ~12 KB trip lookup per trip (cached 5 min). Nothing is fetched when the map is closed.
 
+## Releasing
+The app is on the Rebble appstore. Each store upload has a matching GitHub release with the same `.pbw` and notes from [CHANGELOG.md](CHANGELOG.md).
+1. While working, note user-facing changes under `## [Unreleased]` in `CHANGELOG.md`.
+2. To release, raise `"version"` in `package.json` (the store needs a higher version for every upload), rename `[Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a fresh `[Unreleased]` above it. Commit and push `main`.
+3. `tools/release.sh --dry-run` checks the tree matches `origin/main`, builds from scratch, runs the tests, the launch memory check and a scan for API keys, and prints the notes. `tools/release.sh` then tags `vX.Y.Z`, pushes the tag and creates the GitHub release with the `.pbw` attached.
+4. Upload the same `build/pebble-kollektiv-skane.pbw` to [dev-portal.rebble.io](https://dev-portal.rebble.io) and paste the printed notes as its release notes.
+
 ## License and data
 - **Code:** MIT, see [LICENSE](LICENSE).
 - **App store assets:** icons, banner and screenshots are in `store/`; the 25×25 watch menu icon is `resources/images/menu-icon.png` (regenerate all with `tools/store-assets.py`).
