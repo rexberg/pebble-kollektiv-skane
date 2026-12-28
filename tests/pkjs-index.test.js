@@ -238,6 +238,25 @@ test('stops summary: next two, then last departure after one leaves; one backfil
   }
 });
 
+test('stops summary: a window of 8 entries from the first row the watch shows', async () => {
+  const W = await import('../src/embeddedjs/lib/protocol.js');
+  const h = harness();
+  const area = (i) => String(740000100 + i);
+  const stops = Array.from({ length: 12 }, (_, i) => ({ areaId: area(i), name: 'Stop ' + i }));
+  await h.config({ op: 'save', apiKey: 'k', settings: { stops } });
+  const ask = async (data) => {
+    h.handlers.appmessage({ payload: { TYPE: P.TYPE.REQ_SUMMARY, DATA: data } });
+    await h.tick();
+    return Object.keys(W.decodeSummary(h.sent.filter((m) => m.TYPE === P.TYPE.SUMMARY).at(-1).DATA)).map(Number);
+  };
+  const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+  assert.deepEqual(await ask('9'), range(4, 12), 'pulled back so the window ends at the last entry');
+  assert.ok(h.requests.some((u) => u.includes(area(11))), 'entries in the window are fetched');
+  assert.ok(!h.requests.some((u) => [0, 1, 2, 3].some((i) => u.includes(area(i)))), 'entries outside the window are not fetched');
+  assert.deepEqual(await ask('2'), range(2, 10));
+  assert.deepEqual(await ask(''), range(0, 8), 'older watch builds send no position');
+});
+
 test('stops summary in demo mode', async () => {
   const W = await import('../src/embeddedjs/lib/protocol.js');
   const h = harness();

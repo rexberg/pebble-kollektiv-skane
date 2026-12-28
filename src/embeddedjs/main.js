@@ -144,7 +144,7 @@ const app = {
 	requestBoard(i) { link.send(TYPE.REQ_BOARD, String(i)); },
 	openTrip(i, row) { push(tripScreen(app, i, row)); },
 	requestTrip(i, tripId) { link.send(TYPE.REQ_TRIP, i + FS_CHAR + tripId); },
-	requestSummary() { link.send(TYPE.REQ_SUMMARY, ""); },
+	requestSummary(first) { link.send(TYPE.REQ_SUMMARY, String(first)); },
 	refreshStops() { link.send(TYPE.REQ_STOPS); }
 };
 

@@ -201,7 +201,15 @@ function sendBoard(idx) {
 }
 
 // ---- root list summary: last departure + next two per entry ----
-var SUMMARY_MAX_STOPS = 8;	// one refresh per entry per minute while the list is open
+// The watch asks with the first row it shows; previews go to a window of SUMMARY_MAX_STOPS entries
+// from there (pulled back so it never runs past the end). Bounds API calls: one refresh per
+// entry in the window per minute while the list is open.
+var SUMMARY_MAX_STOPS = 8;
+
+function summaryWindow(first, n) {
+  var start = Math.max(0, Math.min(first || 0, n - SUMMARY_MAX_STOPS));
+  return { start: start, end: Math.min(n, start + SUMMARY_MAX_STOPS) };
+}
 
 function demoSummary() {
   var t = nowSec(), m = function (min) { return t + Math.round(min * 60); };
@@ -240,12 +248,13 @@ function entrySummary(idx, entry, s) {
   });
 }
 
-function sendSummary() {
+function sendSummary(first) {
   var s = current();
   if (isDemo(s)) return send(P.TYPE.SUMMARY, P.encodeSummary(demoSummary()));
   if (!settings.getApiKey(store)) return;
-  var list = currentEntries(s).slice(0, SUMMARY_MAX_STOPS);
-  Promise.all(list.map(function (entry, idx) { return entrySummary(idx, entry, s); })).then(function (out) {
+  var all = currentEntries(s), w = summaryWindow(first, all.length);
+  var list = all.slice(w.start, w.end);
+  Promise.all(list.map(function (entry, k) { return entrySummary(w.start + k, entry, s); })).then(function (out) {
     if (out.length) send(P.TYPE.SUMMARY, P.encodeSummary(out));
   });
 }
@@ -354,7 +363,7 @@ Pebble.addEventListener('appmessage', function (e) {
   var type = p.TYPE;
   if (type === P.TYPE.REQ_STOPS) sendStops();
   else if (type === P.TYPE.REQ_BOARD) sendBoard(parseInt(p.DATA, 10) || 0);
-  else if (type === P.TYPE.REQ_SUMMARY) sendSummary();
+  else if (type === P.TYPE.REQ_SUMMARY) sendSummary(parseInt(p.DATA, 10) || 0);
   else if (type === P.TYPE.REQ_TRIP) {
     var tf = String(p.DATA || '').split('\x1f');
     sendTrip(parseInt(tf[0], 10) || 0, tf[1] || '');

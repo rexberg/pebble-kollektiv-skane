@@ -16,7 +16,7 @@ function label(d, now, past, compact) {
 }
 
 export default function stopsScreen(app) {
-	let sel = 0, scroll = 0, summaryTimer, tickTimer;
+	let sel = 0, scroll = 0, asked = 0, summaryTimer, tickTimer;
 	const visible = Math.floor((app.ui.H - TOP) / ROW);
 
 	function clamp() {
@@ -58,7 +58,17 @@ export default function stopsScreen(app) {
 		});
 	}
 
-	function request() { app.requestSummary(); }
+	// The phone sends previews for 8 rows from the first one shown; scrolling to rows without one
+	// asks again right away (once per scroll position) instead of waiting for the next minute.
+	function request() { app.requestSummary(asked = scroll); }
+	function move(d) {
+		const n = app.state.stops.length, sum = app.state.summary;
+		if (!n) return;
+		sel = (sel + d + n) % n;
+		clamp();
+		if (scroll !== asked && !(sum[scroll] && sum[Math.min(scroll + visible, n) - 1])) request();
+		app.redraw();
+	}
 
 	return {
 		name: "stops",
@@ -97,8 +107,8 @@ export default function stopsScreen(app) {
 		},
 		onButton(type, recognizer) {
 			const n = app.state.stops.length;
-			if (type === "up") { sel = (sel - 1 + n) % n; app.redraw(); }
-			else if (type === "down") { sel = (sel + 1) % n; app.redraw(); }
+			if (type === "up") move(-1);
+			else if (type === "down") move(1);
 			else if (type === "select" && n) {
 				if (recognizer === "long") app.refreshStops();
 				else app.openBoard(sel);
