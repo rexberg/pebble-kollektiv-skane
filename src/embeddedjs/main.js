@@ -148,20 +148,29 @@ const app = {
 	refreshStops() { link.send(TYPE.REQ_STOPS); }
 };
 
+// Backlight: re-arm the system's interaction light (keeps the user's backlight and ambient-light
+// settings) until 20 s after the last press or tap; taps alone don't light it. Launch memory is
+// tight (tools/archive-budget.js), so this is kept small. Called with t=1 by its own timer.
+let litUntil = 0, lit = 0;
+function keepLit(t) {
+	if (!t) litUntil = Date.now() + 20000;
+	if (t || !lit) { watch.light(); lit = Date.now() < litUntil ? setTimeout(() => keepLit(1), 1500) : 0; }
+}
+
 // Buttons: up/down repeat, select single + long (refresh). Back handled separately.
 new PebbleButton({
 	types: ["up", "down", "select"],
 	single: { repeat: 200 },
 	long: { delay: 600 },
 	onPush(pushed, type, recognizer) {
-		if (pushed) top()?.onButton?.(type, recognizer);
+		if (pushed) { keepLit(); top()?.onButton?.(type, recognizer); }
 	}
 });
 new PebbleButton({
 	type: "back",
 	single: true,
 	onPush(pushed, type, recognizer) {
-		if (pushed && recognizer === "single") top()?.onButton?.("back", "single");
+		if (pushed && recognizer === "single") { keepLit(); top()?.onButton?.("back", "single"); }
 	}
 });
 
@@ -176,6 +185,7 @@ try {
 				down ??= { x: last.x, y: last.y };
 			}
 			else if (down) {
+				keepLit();
 				if (last && Math.abs(last.x - down.x) < 15 && Math.abs(last.y - down.y) < 15)
 					top()?.onTap?.(down.x, down.y);
 				down = last = null;
