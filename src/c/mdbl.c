@@ -4,12 +4,12 @@
 // (loaded into RAM and mapped by fxMapArchive) plus ~1.3 KB of scratch, the archive's symbol ids
 // and its MAPS section; a larger VM or archive fails with "fxMapArchive failed". Measured with
 // LogInstrumentation (stress walkthrough with a 57-stop trip and route): stack peak ~2.6 KB; live
-// chunks (strings) 9-13 KB after GC. Slots: 33-38 KB after GC at 45 KB (2026-12-27); at 44 KB
-// (2026-12-28) ~41.8 KB stays in use while scrolling the 57-stop Arrivals list and GC runs about
-// twice as often, with no failures. Chunks went 18 -> 17 KB and slots 45 -> 44 KB to give launch
-// room for watch code. `node tools/archive-budget.js` after a build (see README).
+// chunks (strings) 9-13 KB after GC; slots 33-38 KB after GC (2026-12-27). A 44 KB slot heap also
+// worked (2026-12-28) but kept ~41.8 KB in use on the 57-stop Arrivals list with twice the GCs, so
+// slots stay at 45 KB now that dropping manifest_typings.json freed ~2.8 KB of archive.
+// `node tools/archive-budget.js` after a build (see README).
 #define XS_STACK  (4 * 1024)
-#define XS_SLOT   (44 * 1024)
+#define XS_SLOT   (45 * 1024)
 #define XS_CHUNK  (17 * 1024)
 
 int main(void) {
